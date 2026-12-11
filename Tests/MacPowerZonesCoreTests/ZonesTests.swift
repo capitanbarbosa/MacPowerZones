@@ -1,5 +1,5 @@
 import XCTest
-@testable import FancyZonesCore
+@testable import MacPowerZonesCore
 
 final class ZonesTests: XCTestCase {
     private func assertTiles(_ layout: ZoneLayout, file: StaticString = #filePath, line: UInt = #line) {

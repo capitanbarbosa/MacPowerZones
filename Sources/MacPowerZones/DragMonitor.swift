@@ -1,5 +1,5 @@
 import AppKit
-import FancyZonesCore
+import MacPowerZonesCore
 
 final class DragMonitor {
     private let config: () -> Config

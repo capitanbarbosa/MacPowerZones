@@ -1,23 +1,23 @@
-# FancyZones for Mac Implementation Plan
+# Mac Power Zones Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A macOS menu bar app where Shift-dragging a window snaps it into a zone, with a visual zone editor and a layout per display.
 
-**Architecture:** A pure Swift library (`FancyZonesCore`) holds zone geometry, editing, drag rules and storage, and is unit tested. A thin AppKit executable (`FancyZonesMac`) does the system work: global mouse monitors, Accessibility window moves, overlay panels, the editor and the menu bar item.
+**Architecture:** A pure Swift library (`MacPowerZonesCore`) holds zone geometry, editing, drag rules and storage, and is unit tested. A thin AppKit executable (`MacPowerZones`) does the system work: global mouse monitors, Accessibility window moves, overlay panels, the editor and the menu bar item.
 
 **Tech Stack:** Swift 5.9 package, AppKit, SwiftUI (editor toolbar), Accessibility API, ServiceManagement, XCTest. No third-party dependencies.
 
-**Spec:** `docs/superpowers/specs/2026-12-09-fancyzones-mac-design.md`
+**Spec:** `docs/superpowers/specs/2026-12-09-mac-power-zones-design.md`
 
 > **Superseded in part:** after Task 7 the editor was changed to freeform, overlapping zones. The grid-only `merge`, `dividers` and `move` code in Tasks 2 and 6 no longer exists; see the spec and the git history.
 
 ## Global Constraints
 
 - Minimum macOS 14 in `Package.swift` and `Info.plist`; the target machine runs macOS 26 on Apple silicon.
-- Bundle identifier: `com.wiz.fancyzonesmac`.
+- Bundle identifier: `com.wiz.macpowerzones`.
 - Signing identity: `ActiveMenuBar Local Development`, the self-signed certificate already in the login keychain. This keeps the Accessibility grant across rebuilds.
-- All commands run from `/Users/wiz/coding/fancyzones-mac`.
+- All commands run from `/Users/wiz/coding/mac-power-zones`.
 - Zone rectangles are fractions (0 to 1) of a display's visible frame, origin top-left.
 - All screen coordinates passed between units use the Accessibility system: origin at the top-left of the primary display, y downwards.
 
@@ -25,13 +25,13 @@
 
 ```
 Package.swift, Makefile, Info.plist, .gitignore, README.md
-Sources/FancyZonesCore/
+Sources/MacPowerZonesCore/
   Zones.swift          FracRect, ZoneLayout, templates, hit testing
   ZoneEditing.swift    split, merge, dividers
   Geometry.swift       zone to screen frame, coordinate flip
   DragTracker.swift    when a drag should show zones
   LayoutStore.swift    Config, load, save
-Sources/FancyZonesMac/
+Sources/MacPowerZones/
   main.swift
   Displays.swift       display list and UUIDs
   WindowController.swift  Accessibility calls
@@ -39,7 +39,7 @@ Sources/FancyZonesMac/
   DragMonitor.swift    global events to snapping
   Editor.swift         editor window, canvas, toolbar
   AppDelegate.swift    menu bar, permission, login item
-Tests/FancyZonesCoreTests/
+Tests/MacPowerZonesCoreTests/
 ```
 
 ---
@@ -57,12 +57,12 @@ Tests/FancyZonesCoreTests/
 import PackageDescription
 
 let package = Package(
-    name: "FancyZonesMac",
+    name: "MacPowerZones",
     platforms: [.macOS(.v14)],
     targets: [
-        .target(name: "FancyZonesCore"),
-        .executableTarget(name: "FancyZonesMac", dependencies: ["FancyZonesCore"]),
-        .testTarget(name: "FancyZonesCoreTests", dependencies: ["FancyZonesCore"]),
+        .target(name: "MacPowerZonesCore"),
+        .executableTarget(name: "MacPowerZones", dependencies: ["MacPowerZonesCore"]),
+        .testTarget(name: "MacPowerZonesCoreTests", dependencies: ["MacPowerZonesCore"]),
     ]
 )
 ```
@@ -74,19 +74,19 @@ let package = Package(
 .DS_Store
 ```
 
-**File `Sources/FancyZonesMac/main.swift`** (temporary stub, replaced in Task 7):
+**File `Sources/MacPowerZones/main.swift`** (temporary stub, replaced in Task 7):
 ```swift
-print("FancyZonesMac")
+print("MacPowerZones")
 ```
 
 Run: `git init`
 
 - [ ] **Step 2: Write the failing test**
 
-**File `Tests/FancyZonesCoreTests/ZonesTests.swift`:**
+**File `Tests/MacPowerZonesCoreTests/ZonesTests.swift`:**
 ```swift
 import XCTest
-@testable import FancyZonesCore
+@testable import MacPowerZonesCore
 
 final class ZonesTests: XCTestCase {
     private func assertTiles(_ layout: ZoneLayout, file: StaticString = #filePath, line: UInt = #line) {
@@ -114,11 +114,11 @@ final class ZonesTests: XCTestCase {
 - [ ] **Step 3: Run it to verify it fails**
 
 Run: `swift test`
-Expected: FAIL, `cannot find 'ZoneLayout' in scope` (or "no source files" for `FancyZonesCore`).
+Expected: FAIL, `cannot find 'ZoneLayout' in scope` (or "no source files" for `MacPowerZonesCore`).
 
 - [ ] **Step 4: Implement**
 
-**File `Sources/FancyZonesCore/Zones.swift`:**
+**File `Sources/MacPowerZonesCore/Zones.swift`:**
 ```swift
 import Foundation
 
@@ -187,10 +187,10 @@ git add -A && git commit -m "feat: zone model and templates"
 
 - [ ] **Step 1: Write the failing test**
 
-**File `Tests/FancyZonesCoreTests/ZoneEditingTests.swift`:**
+**File `Tests/MacPowerZonesCoreTests/ZoneEditingTests.swift`:**
 ```swift
 import XCTest
-@testable import FancyZonesCore
+@testable import MacPowerZonesCore
 
 final class ZoneEditingTests: XCTestCase {
     func testSplit() {
@@ -247,7 +247,7 @@ Expected: FAIL, `value of type 'ZoneLayout' has no member 'split'`.
 
 - [ ] **Step 3: Implement**
 
-**File `Sources/FancyZonesCore/ZoneEditing.swift`:**
+**File `Sources/MacPowerZonesCore/ZoneEditing.swift`:**
 ```swift
 import Foundation
 
@@ -385,11 +385,11 @@ git add -A && git commit -m "feat: split, merge and resize zones"
 
 - [ ] **Step 1: Write the failing test**
 
-**File `Tests/FancyZonesCoreTests/GeometryAndDragTests.swift`:**
+**File `Tests/MacPowerZonesCoreTests/GeometryAndDragTests.swift`:**
 ```swift
 import XCTest
 import CoreGraphics
-@testable import FancyZonesCore
+@testable import MacPowerZonesCore
 
 final class GeometryTests: XCTestCase {
     let visible = CGRect(x: 100, y: 50, width: 1000, height: 800)
@@ -450,7 +450,7 @@ Expected: FAIL, `cannot find 'Geometry' in scope`.
 
 - [ ] **Step 3: Implement**
 
-**File `Sources/FancyZonesCore/Geometry.swift`:**
+**File `Sources/MacPowerZonesCore/Geometry.swift`:**
 ```swift
 import Foundation
 import CoreGraphics
@@ -477,7 +477,7 @@ public enum Geometry {
 }
 ```
 
-**File `Sources/FancyZonesCore/DragTracker.swift`:**
+**File `Sources/MacPowerZonesCore/DragTracker.swift`:**
 ```swift
 import Foundation
 import CoreGraphics
@@ -523,10 +523,10 @@ git add -A && git commit -m "feat: screen geometry and drag rules"
 
 - [ ] **Step 1: Write the failing test**
 
-**File `Tests/FancyZonesCoreTests/LayoutStoreTests.swift`:**
+**File `Tests/MacPowerZonesCoreTests/LayoutStoreTests.swift`:**
 ```swift
 import XCTest
-@testable import FancyZonesCore
+@testable import MacPowerZonesCore
 
 final class LayoutStoreTests: XCTestCase {
     var directory: URL!
@@ -571,7 +571,7 @@ Expected: FAIL, `cannot find 'LayoutStore' in scope`.
 
 - [ ] **Step 3: Implement**
 
-**File `Sources/FancyZonesCore/LayoutStore.swift`:**
+**File `Sources/MacPowerZonesCore/LayoutStore.swift`:**
 ```swift
 import Foundation
 
@@ -593,7 +593,7 @@ public struct LayoutStore {
 
     public static var defaultURL: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("FancyZonesMac/layouts.json")
+            .appendingPathComponent("MacPowerZones/layouts.json")
     }
 
     public func load() -> Config {
@@ -638,10 +638,10 @@ git add -A && git commit -m "feat: save and load layouts per display"
 
 - [ ] **Step 1: Display list**
 
-**File `Sources/FancyZonesMac/Displays.swift`:**
+**File `Sources/MacPowerZones/Displays.swift`:**
 ```swift
 import AppKit
-import FancyZonesCore
+import MacPowerZonesCore
 
 struct Display {
     let id: String
@@ -671,7 +671,7 @@ struct Display {
 
 - [ ] **Step 2: Accessibility window access**
 
-**File `Sources/FancyZonesMac/WindowController.swift`:**
+**File `Sources/MacPowerZones/WindowController.swift`:**
 ```swift
 import ApplicationServices
 import Foundation
@@ -738,10 +738,10 @@ enum WindowController {
 
 - [ ] **Step 3: Overlay**
 
-**File `Sources/FancyZonesMac/Overlay.swift`:**
+**File `Sources/MacPowerZones/Overlay.swift`:**
 ```swift
 import AppKit
-import FancyZonesCore
+import MacPowerZonesCore
 
 private final class ZonesView: NSView {
     var frames: [CGRect] = []
@@ -794,10 +794,10 @@ final class Overlay {
 
 - [ ] **Step 4: Drag monitor**
 
-**File `Sources/FancyZonesMac/DragMonitor.swift`:**
+**File `Sources/MacPowerZones/DragMonitor.swift`:**
 ```swift
 import AppKit
-import FancyZonesCore
+import MacPowerZonesCore
 
 final class DragMonitor {
     private let config: () -> Config
@@ -915,11 +915,11 @@ Click selects a zone, Shift-click adds a second one, dragging a line resizes.
 
 - [ ] **Step 1: Editor**
 
-**File `Sources/FancyZonesMac/Editor.swift`:**
+**File `Sources/MacPowerZones/Editor.swift`:**
 ```swift
 import AppKit
 import SwiftUI
-import FancyZonesCore
+import MacPowerZonesCore
 
 final class EditorModel: ObservableObject {
     @Published var layout: ZoneLayout
@@ -1126,11 +1126,11 @@ git add -A && git commit -m "feat: visual zone editor"
 
 - [ ] **Step 1: App delegate and entry point**
 
-**File `Sources/FancyZonesMac/AppDelegate.swift`:**
+**File `Sources/MacPowerZones/AppDelegate.swift`:**
 ```swift
 import AppKit
 import ServiceManagement
-import FancyZonesCore
+import MacPowerZonesCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store = LayoutStore(url: LayoutStore.defaultURL)
@@ -1143,7 +1143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "rectangle.split.3x1",
-                                     accessibilityDescription: "FancyZones")
+                                     accessibilityDescription: "Mac Power Zones")
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu
@@ -1229,7 +1229,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 }
 ```
 
-**File `Sources/FancyZonesMac/main.swift`:**
+**File `Sources/MacPowerZones/main.swift`:**
 ```swift
 import AppKit
 
@@ -1249,11 +1249,11 @@ app.run()
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key>
-    <string>FancyZonesMac</string>
+    <string>MacPowerZones</string>
     <key>CFBundleIdentifier</key>
-    <string>com.wiz.fancyzonesmac</string>
+    <string>com.wiz.macpowerzones</string>
     <key>CFBundleName</key>
-    <string>FancyZonesMac</string>
+    <string>MacPowerZones</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -1272,7 +1272,7 @@ app.run()
 ```makefile
 .PHONY: test package install run clean
 
-APP := FancyZonesMac
+APP := MacPowerZones
 SIGN_IDENTITY ?= ActiveMenuBar Local Development
 INSTALL_APP := /Applications/$(APP).app
 
@@ -1302,7 +1302,7 @@ clean:
 
 **File `README.md`:**
 ````markdown
-# FancyZones for Mac
+# Mac Power Zones
 
 Hold Shift while dragging a window to snap it into a zone. Edit zones from the menu bar icon.
 
@@ -1310,11 +1310,11 @@ Hold Shift while dragging a window to snap it into a zone. Edit zones from the m
 make run
 ```
 
-On first launch, allow FancyZonesMac in System Settings → Privacy & Security → Accessibility.
+On first launch, allow MacPowerZones in System Settings → Privacy & Security → Accessibility.
 
 If macOS's own tiling gets in the way, turn off System Settings → Desktop & Dock → "Drag windows to screen edges to tile".
 
-Layouts are saved in `~/Library/Application Support/FancyZonesMac/layouts.json`.
+Layouts are saved in `~/Library/Application Support/MacPowerZones/layouts.json`.
 
 ## Manual checklist
 
@@ -1343,4 +1343,4 @@ git add -A && git commit -m "feat: menu bar app and packaging"
 
 - [ ] **Step 5: Work through the manual checklist in `README.md` with the user**
 
-Record any failure, fix it with a test where the logic is in `FancyZonesCore`, and commit.
+Record any failure, fix it with a test where the logic is in `MacPowerZonesCore`, and commit.

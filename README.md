@@ -1,4 +1,4 @@
-# FancyZones for Mac
+# Mac Power Zones
 
 Hold Shift while dragging a window to snap it into a zone. Edit zones from the menu bar icon: zones can overlap, and you drag them to move and drag their edges to resize. Where zones overlap, dropping a window picks the smallest one under the pointer.
 
@@ -6,11 +6,11 @@ Hold Shift while dragging a window to snap it into a zone. Edit zones from the m
 make run
 ```
 
-On first launch, allow FancyZonesMac in System Settings → Privacy & Security → Accessibility.
+On first launch, allow MacPowerZones in System Settings → Privacy & Security → Accessibility.
 
 If macOS's own tiling gets in the way, turn off System Settings → Desktop & Dock → "Drag windows to screen edges to tile".
 
-Layouts are saved in `~/Library/Application Support/FancyZonesMac/layouts.json`.
+Layouts are saved in `~/Library/Application Support/MacPowerZones/layouts.json`.
 
 ## Manual checklist
 

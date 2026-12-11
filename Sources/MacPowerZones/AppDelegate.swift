@@ -1,6 +1,6 @@
 import AppKit
 import ServiceManagement
-import FancyZonesCore
+import MacPowerZonesCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store = LayoutStore(url: LayoutStore.defaultURL)
@@ -13,7 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "rectangle.split.3x1",
-                                     accessibilityDescription: "FancyZones")
+                                     accessibilityDescription: "Mac Power Zones")
         let menu = NSMenu()
         menu.delegate = self
         item.menu = menu

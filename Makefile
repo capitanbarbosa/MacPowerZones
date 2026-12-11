@@ -1,26 +1,27 @@
 .PHONY: test package install run clean
 
-APP := FancyZonesMac
+APP := MacPowerZones
+BUNDLE := Mac Power Zones.app
 SIGN_IDENTITY ?= ActiveMenuBar Local Development
-INSTALL_APP := /Applications/$(APP).app
+INSTALL_APP := /Applications/$(BUNDLE)
 
 test:
 	swift test
 
 package:
 	swift build -c release
-	mkdir -p "$(APP).app/Contents/MacOS"
-	cp Info.plist "$(APP).app/Contents/Info.plist"
-	cp ".build/release/$(APP)" "$(APP).app/Contents/MacOS/$(APP)"
-	codesign --force --sign "$(SIGN_IDENTITY)" "$(APP).app"
+	mkdir -p "$(BUNDLE)/Contents/MacOS"
+	cp Info.plist "$(BUNDLE)/Contents/Info.plist"
+	cp ".build/release/$(APP)" "$(BUNDLE)/Contents/MacOS/$(APP)"
+	codesign --force --sign "$(SIGN_IDENTITY)" "$(BUNDLE)"
 
 install: package
 	pkill -x "$(APP)" || true
 	rm -rf "$(INSTALL_APP)"
-	cp -R "$(APP).app" "$(INSTALL_APP)"
+	cp -R "$(BUNDLE)" "$(INSTALL_APP)"
 
 run: install
 	open "$(INSTALL_APP)"
 
 clean:
-	rm -rf .build "$(APP).app"
+	rm -rf .build "$(BUNDLE)"

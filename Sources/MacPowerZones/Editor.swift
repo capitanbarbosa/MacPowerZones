@@ -1,6 +1,6 @@
 import AppKit
 import SwiftUI
-import FancyZonesCore
+import MacPowerZonesCore
 
 final class EditorModel: ObservableObject {
     @Published var layout: ZoneLayout

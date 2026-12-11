@@ -1,5 +1,5 @@
 import XCTest
-@testable import FancyZonesCore
+@testable import MacPowerZonesCore
 
 final class ZoneEditingTests: XCTestCase {
     let zone = FracRect(x: 0.2, y: 0.2, w: 0.3, h: 0.3)

@@ -1,6 +1,6 @@
 import XCTest
 import CoreGraphics
-@testable import FancyZonesCore
+@testable import MacPowerZonesCore
 
 final class GeometryTests: XCTestCase {
     let visible = CGRect(x: 100, y: 50, width: 1000, height: 800)

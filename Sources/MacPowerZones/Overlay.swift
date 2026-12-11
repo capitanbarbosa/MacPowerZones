@@ -1,5 +1,5 @@
 import AppKit
-import FancyZonesCore
+import MacPowerZonesCore
 
 private final class ZonesView: NSView {
     var frames: [CGRect] = []

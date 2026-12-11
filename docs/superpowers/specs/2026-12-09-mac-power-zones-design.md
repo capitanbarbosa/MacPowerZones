@@ -1,4 +1,4 @@
-# FancyZones for Mac: version 1 design
+# Mac Power Zones: version 1 design
 
 Date: 2026-12-09. Status: design approved in chat, spec awaiting review.
 
@@ -52,7 +52,7 @@ Each display is identified by its UUID and keeps its own layout, including after
 
 ## Storage
 
-`~/Library/Application Support/FancyZonesMac/layouts.json` holds a format version, the gap, and a layout for each display UUID. A zone is a rectangle expressed as fractions (0 to 1) of the display's visible frame, so it survives resolution, menu bar and Dock changes.
+`~/Library/Application Support/MacPowerZones/layouts.json` holds a format version, the gap, and a layout for each display UUID. A zone is a rectangle expressed as fractions (0 to 1) of the display's visible frame, so it survives resolution, menu bar and Dock changes.
 
 ## Components
 

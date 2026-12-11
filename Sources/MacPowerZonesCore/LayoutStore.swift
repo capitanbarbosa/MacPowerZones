@@ -18,7 +18,22 @@ public struct LayoutStore {
 
     public static var defaultURL: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("FancyZonesMac/layouts.json")
+            .appendingPathComponent("MacPowerZones/layouts.json")
+    }
+
+    /// Where layouts were kept under the app's former name, FancyZonesMac.
+    public static var legacyFolderURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("FancyZonesMac")
+    }
+
+    /// Moves a folder saved under the old app name to the new one. Does nothing if the old
+    /// folder is missing or the new one already exists.
+    public static func migrate(from old: URL, to new: URL) {
+        let files = FileManager.default
+        guard files.fileExists(atPath: old.path), !files.fileExists(atPath: new.path) else { return }
+        try? files.createDirectory(at: new.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? files.moveItem(at: old, to: new)
     }
 
     public func load() -> Config {

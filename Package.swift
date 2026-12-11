@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "FancyZonesMac",
+    name: "MacPowerZones",
     platforms: [.macOS(.v14)],
     targets: [
-        .target(name: "FancyZonesCore"),
-        .executableTarget(name: "FancyZonesMac", dependencies: ["FancyZonesCore"]),
-        .testTarget(name: "FancyZonesCoreTests", dependencies: ["FancyZonesCore"]),
+        .target(name: "MacPowerZonesCore"),
+        .executableTarget(name: "MacPowerZones", dependencies: ["MacPowerZonesCore"]),
+        .testTarget(name: "MacPowerZonesCoreTests", dependencies: ["MacPowerZonesCore"]),
     ]
 )

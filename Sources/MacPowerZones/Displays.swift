@@ -1,5 +1,5 @@
 import AppKit
-import FancyZonesCore
+import MacPowerZonesCore
 
 struct Display {
     let id: String
