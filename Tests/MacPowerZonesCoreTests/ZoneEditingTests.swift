@@ -11,20 +11,6 @@ final class ZoneEditingTests: XCTestCase {
         XCTAssertEqual(a.h, b.h, accuracy: 1e-9, file: file, line: line)
     }
 
-    func testSplit() {
-        var layout = ZoneLayout.columns(1)
-        XCTAssertTrue(layout.split(0, .vertical, at: 0.5))
-        XCTAssertEqual(layout, ZoneLayout.columns(2))
-        XCTAssertTrue(layout.split(1, .horizontal, at: 0.5))
-        XCTAssertEqual(layout.zones.count, 3)
-    }
-
-    func testSplitRefusesTinyZones() {
-        var layout = ZoneLayout.columns(1)
-        XCTAssertFalse(layout.split(0, .vertical, at: 0.01))
-        XCTAssertEqual(layout.zones.count, 1)
-    }
-
     func testAddZoneAddsACentredZoneAndReturnsItsIndex() {
         var layout = ZoneLayout.columns(2)
         XCTAssertEqual(layout.addZone(), 2)

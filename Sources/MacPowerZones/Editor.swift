@@ -38,13 +38,6 @@ final class EditorModel: ObservableObject {
         }
         selection = layout.reorder(index, to: target)
     }
-
-    func split(_ axis: Axis2D) {
-        guard let index = selection, layout.zones.indices.contains(index) else { return }
-        let zone = layout.zones[index]
-        let middle = axis == .vertical ? zone.x + zone.w / 2 : zone.y + zone.h / 2
-        if !layout.split(index, axis, at: middle) { NSSound.beep() }
-    }
 }
 
 private final class CanvasView: NSView {
@@ -193,10 +186,6 @@ private struct Toolbar: View {
                 }
                 .frame(width: 120)
                 Button("New zone") { model.addZone() }
-                Button("Split left | right") { model.split(.vertical) }
-                    .disabled(model.selection == nil)
-                Button("Split top / bottom") { model.split(.horizontal) }
-                    .disabled(model.selection == nil)
                 Menu("Order") {
                     Button("Bring to Front") { model.arrange(.front) }
                     Button("Bring Forward") { model.arrange(.forward) }

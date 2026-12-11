@@ -1,8 +1,5 @@
 import Foundation
 
-/// The direction of a dividing line. A vertical line separates left from right.
-public enum Axis2D: Equatable { case vertical, horizontal }
-
 /// Which edges of a zone a drag moves. `.all` moves the whole zone.
 public struct Edges: OptionSet {
     public let rawValue: Int
@@ -34,30 +31,6 @@ private func snapOffset(_ values: [Double], _ candidates: [Double], _ threshold:
 }
 
 extension ZoneLayout {
-    @discardableResult
-    public mutating func split(_ index: Int, _ axis: Axis2D, at position: Double) -> Bool {
-        guard zones.indices.contains(index) else { return false }
-        let zone = zones[index]
-        var first = zone, second = zone
-        switch axis {
-        case .vertical:
-            guard position - zone.minX >= ZoneLayout.minSize - tolerance,
-                  zone.maxX - position >= ZoneLayout.minSize - tolerance else { return false }
-            first.w = position - zone.minX
-            second.x = position
-            second.w = zone.maxX - position
-        case .horizontal:
-            guard position - zone.minY >= ZoneLayout.minSize - tolerance,
-                  zone.maxY - position >= ZoneLayout.minSize - tolerance else { return false }
-            first.h = position - zone.minY
-            second.y = position
-            second.h = zone.maxY - position
-        }
-        zones[index] = first
-        zones.insert(second, at: index + 1)
-        return true
-    }
-
     /// Adds a zone in the middle of the screen and returns its index.
     @discardableResult
     public mutating func addZone() -> Int {
