@@ -97,7 +97,7 @@ private final class CanvasView: NSView {
         outline.stroke()
         for x in [box.minX, box.midX, box.maxX] {
             for y in [box.minY, box.midY, box.maxY] where !(x == box.midX && y == box.midY) {
-                let handle = NSBezierPath(rect: CGRect(x: x - 5, y: y - 5, width: 10, height: 10))
+                let handle = NSBezierPath(ovalIn: CGRect(x: x - 6, y: y - 6, width: 12, height: 12))
                 NSColor.white.setFill()
                 handle.fill()
                 NSColor.controlAccentColor.setStroke()
