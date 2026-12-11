@@ -1,6 +1,6 @@
 # Mac Power Zones
 
-Hold Shift while dragging a window to snap it into a zone. Edit zones from the menu bar icon: zones can overlap, and you drag them to move and drag their edges to resize. Where zones overlap, dropping a window picks the smallest one under the pointer.
+Hold Shift while dragging a window to snap it into a zone. Edit zones from the menu bar icon: zones can overlap, and you drag them to move and drag their edges to resize. Zones are stacked: the numbers show the order and a higher number is on top. Where zones overlap, dropping a window picks the topmost one under the pointer. Use the Order menu in the editor to change the stacking, and ⌘-click to select the zone underneath.
 
 ```bash
 make run
@@ -21,6 +21,7 @@ Layouts are saved in `~/Library/Application Support/MacPowerZones/layouts.json`.
 - [ ] Resize a window with Shift held: no zones appear.
 - [ ] Snap System Settings into a small zone: it sits at the zone's top-left.
 - [ ] Editor: template, new zone, drag a zone, resize by an edge and a corner, overlap two zones, split, delete, change gap, Save; then change and Cancel.
-- [ ] Overlapping zones: dropping a window on the overlap picks the smaller zone.
+- [ ] Overlapping zones: dropping a window on the overlap picks the topmost zone; after changing the order with the Order menu, it picks the new topmost.
+- [ ] ⌘-click on an overlap selects the zone underneath, and repeating cycles through them.
 - [ ] Quit and reopen: layouts are still there.
 - [ ] Connect a second display, give it its own layout, disconnect, reconnect.

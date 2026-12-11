@@ -44,7 +44,7 @@ Opened from the menu bar, for the display the user picks. Zones are freeform: th
 - Set the gap between zones. It is applied when drawing and snapping, not stored in the zone rectangles.
 - Save, or cancel and keep the previous layout.
 
-Zones always stay on screen. Where zones overlap, the smallest zone under the pointer is the one that is selected in the editor and snapped to when dropping a window.
+Zones always stay on screen. Zones are stacked in list order, shown as numbers in the editor: a higher number sits on top. Where zones overlap, the topmost zone under the pointer is the one selected in the editor and snapped to when dropping a window. The Order menu changes the selected zone's place (to front, forward, backward, to back), and Command-click selects the next zone down at the pointer, so a covered zone can still be reached.
 
 ### Displays
 

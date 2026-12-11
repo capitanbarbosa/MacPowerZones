@@ -65,6 +65,16 @@ extension ZoneLayout {
         return zones.count - 1
     }
 
+    /// Moves a zone to a new place in the stacking order (clamped) and returns where it ended up.
+    /// Later zones sit on top of earlier ones.
+    @discardableResult
+    public mutating func reorder(_ index: Int, to newIndex: Int) -> Int {
+        guard zones.indices.contains(index) else { return index }
+        let target = min(max(newIndex, 0), zones.count - 1)
+        zones.insert(zones.remove(at: index), at: target)
+        return target
+    }
+
     /// Removes a zone. A layout always keeps at least one.
     @discardableResult
     public mutating func removeZone(_ index: Int) -> Bool {

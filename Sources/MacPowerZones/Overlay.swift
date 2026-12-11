@@ -7,7 +7,7 @@ private final class ZonesView: NSView {
     override var isFlipped: Bool { true }
 
     override func draw(_ dirtyRect: NSRect) {
-        // The highlighted zone is drawn last so it stays visible where zones overlap.
+        // Zones are drawn bottom to top; the highlighted one goes last so it stays visible.
         let order = frames.indices.filter { $0 != highlight } + frames.indices.filter { $0 == highlight }
         for index in order {
             let frame = frames[index]

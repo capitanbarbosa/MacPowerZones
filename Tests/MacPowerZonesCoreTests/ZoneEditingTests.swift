@@ -38,6 +38,19 @@ final class ZoneEditingTests: XCTestCase {
         XCTAssertEqual(layout.zones.count, 1)
     }
 
+    func testReorderChangesStackingOrder() {
+        let a = FracRect(x: 0, y: 0, w: 0.2, h: 0.2)
+        let b = FracRect(x: 0.1, y: 0.1, w: 0.2, h: 0.2)
+        let c = FracRect(x: 0.2, y: 0.2, w: 0.2, h: 0.2)
+        var layout = ZoneLayout(zones: [a, b, c])
+        XCTAssertEqual(layout.reorder(0, to: 2), 2)
+        XCTAssertEqual(layout.zones, [b, c, a])
+        XCTAssertEqual(layout.reorder(1, to: -5), 0, "clamped to the bottom")
+        XCTAssertEqual(layout.zones, [c, b, a])
+        XCTAssertEqual(layout.reorder(2, to: 9), 2, "clamped to the top")
+        XCTAssertEqual(layout.zones, [c, b, a])
+    }
+
     func testMoveIsClampedToTheScreen() {
         assertEqual(zone.dragged(.all, dx: 5, dy: -5), FracRect(x: 0.7, y: 0, w: 0.3, h: 0.3))
         assertEqual(zone.dragged(.all, dx: 0.1, dy: 0.1), FracRect(x: 0.3, y: 0.3, w: 0.3, h: 0.3))

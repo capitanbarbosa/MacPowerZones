@@ -24,6 +24,21 @@ final class EditorModel: ObservableObject {
         selection = nil
     }
 
+    enum Arrangement { case front, forward, backward, back }
+
+    /// Changes the selected zone's place in the stacking order; later zones sit on top.
+    func arrange(_ arrangement: Arrangement) {
+        guard let index = selection, layout.zones.indices.contains(index) else { return }
+        let target: Int
+        switch arrangement {
+        case .front: target = layout.zones.count - 1
+        case .forward: target = index + 1
+        case .backward: target = index - 1
+        case .back: target = 0
+        }
+        selection = layout.reorder(index, to: target)
+    }
+
     func split(_ axis: Axis2D) {
         guard let index = selection, layout.zones.indices.contains(index) else { return }
         let zone = layout.zones[index]
@@ -65,9 +80,8 @@ private final class CanvasView: NSView {
         NSColor.black.withAlphaComponent(0.55).setFill()
         bounds.fill()
         let zones = model.layout.zones
-        for index in zones.indices where index != model.selection { drawZone(index, selected: false) }
+        for index in zones.indices { drawZone(index, selected: index == model.selection) }
         if let selected = model.selection, zones.indices.contains(selected) {
-            drawZone(selected, selected: true)
             drawHandles(around: rect(zones[selected]))
         }
     }
@@ -124,12 +138,21 @@ private final class CanvasView: NSView {
         if let selected = model.selection, zones.indices.contains(selected),
            let edges = edges(at: point, of: zones[selected]) {
             drag = Drag(index: selected, start: point, original: zones[selected], edges: edges)
-        } else if let index = model.layout.zoneIndex(atX: point.x / bounds.width, y: point.y / bounds.height) {
+        } else if let index = zoneToSelect(at: point, cycling: event.modifierFlags.contains(.command)) {
             model.selection = index
             drag = Drag(index: index, start: point, original: zones[index], edges: .all)
         } else {
             model.selection = nil
         }
+    }
+
+    /// The topmost zone under the point; with `cycling`, the next one down from the selected zone.
+    private func zoneToSelect(at point: CGPoint, cycling: Bool) -> Int? {
+        let hits = model.layout.zoneIndices(atX: point.x / bounds.width, y: point.y / bounds.height)
+        guard cycling, let selected = model.selection, let position = hits.firstIndex(of: selected) else {
+            return hits.first
+        }
+        return hits[(position + 1) % hits.count]
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -156,7 +179,7 @@ private struct Toolbar: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Text("Drag a zone to move it, drag its edges to resize. Hold ⌥ to skip snapping.")
+            Text("Drag a zone to move it, drag its edges to resize. ⌘-click picks the zone underneath. Hold ⌥ to skip snapping. Numbers show the stacking order.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             HStack(spacing: 10) {
@@ -174,6 +197,14 @@ private struct Toolbar: View {
                     .disabled(model.selection == nil)
                 Button("Split top / bottom") { model.split(.horizontal) }
                     .disabled(model.selection == nil)
+                Menu("Order") {
+                    Button("Bring to Front") { model.arrange(.front) }
+                    Button("Bring Forward") { model.arrange(.forward) }
+                    Button("Send Backward") { model.arrange(.backward) }
+                    Button("Send to Back") { model.arrange(.back) }
+                }
+                .frame(width: 80)
+                .disabled(model.selection == nil)
                 Button("Delete") { model.deleteSelected() }
                     .disabled(model.selection == nil || model.layout.zones.count < 2)
                 Text("Gap")

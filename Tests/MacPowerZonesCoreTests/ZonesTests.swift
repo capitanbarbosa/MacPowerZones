@@ -22,12 +22,16 @@ final class ZonesTests: XCTestCase {
         XCTAssertNil(layout.zoneIndex(atX: 1.2, y: 0.5))
     }
 
-    func testOverlappingZonesPickTheSmallestUnderThePointer() {
-        let layout = ZoneLayout(zones: [
-            FracRect(x: 0, y: 0, w: 1, h: 1),
-            FracRect(x: 0.4, y: 0.4, w: 0.2, h: 0.2),
-        ])
-        XCTAssertEqual(layout.zoneIndex(atX: 0.5, y: 0.5), 1)
-        XCTAssertEqual(layout.zoneIndex(atX: 0.1, y: 0.1), 0)
+    func testTheTopmostZoneUnderThePointerWins() {
+        let big = FracRect(x: 0, y: 0, w: 1, h: 1)
+        let small = FracRect(x: 0.4, y: 0.4, w: 0.2, h: 0.2)
+        let smallOnTop = ZoneLayout(zones: [big, small])
+        XCTAssertEqual(smallOnTop.zoneIndex(atX: 0.5, y: 0.5), 1)
+        XCTAssertEqual(smallOnTop.zoneIndex(atX: 0.1, y: 0.1), 0)
+        XCTAssertEqual(smallOnTop.zoneIndices(atX: 0.5, y: 0.5), [1, 0])
+
+        let bigOnTop = ZoneLayout(zones: [small, big])
+        XCTAssertEqual(bigOnTop.zoneIndex(atX: 0.5, y: 0.5), 1)
+        XCTAssertEqual(bigOnTop.zoneIndices(atX: 0.1, y: 0.1), [1])
     }
 }
