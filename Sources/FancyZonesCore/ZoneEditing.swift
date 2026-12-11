@@ -1,34 +1,36 @@
 import Foundation
 
-/// The direction of a divider line. A vertical line separates left from right.
+/// The direction of a dividing line. A vertical line separates left from right.
 public enum Axis2D: Equatable { case vertical, horizontal }
 
-public struct ZoneDivider: Equatable {
-    public let axis: Axis2D
-    public var position: Double
-    public let start, end: Double
-    /// Zone indices left of (or above) the line.
-    public let before: [Int]
-    /// Zone indices right of (or below) the line.
-    public let after: [Int]
+/// Which edges of a zone a drag moves. `.all` moves the whole zone.
+public struct Edges: OptionSet {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+    public static let left = Edges(rawValue: 1)
+    public static let right = Edges(rawValue: 2)
+    public static let top = Edges(rawValue: 4)
+    public static let bottom = Edges(rawValue: 8)
+    public static let all: Edges = [.left, .right, .top, .bottom]
 }
 
 private let tolerance = 1e-6
 
-private extension FracRect {
-    /// Extent across a line of the given axis.
-    func low(_ axis: Axis2D) -> Double { axis == .vertical ? minX : minY }
-    func high(_ axis: Axis2D) -> Double { axis == .vertical ? maxX : maxY }
-    /// Extent along a line of the given axis.
-    func from(_ axis: Axis2D) -> Double { axis == .vertical ? minY : minX }
-    func to(_ axis: Axis2D) -> Double { axis == .vertical ? maxY : maxX }
+private func clamp(_ value: Double, _ low: Double, _ high: Double) -> Double {
+    min(max(value, low), high)
+}
 
-    mutating func setLow(_ axis: Axis2D, _ value: Double) {
-        if axis == .vertical { w = maxX - value; x = value } else { h = maxY - value; y = value }
+/// The offset that puts the closest of `values` on the closest candidate, or 0 if none is within `threshold`.
+private func snapOffset(_ values: [Double], _ candidates: [Double], _ threshold: Double) -> Double {
+    guard threshold > 0 else { return 0 }
+    var best: Double?
+    for value in values {
+        for candidate in candidates {
+            let offset = candidate - value
+            if abs(offset) <= threshold, abs(offset) < abs(best ?? .infinity) { best = offset }
+        }
     }
-    mutating func setHigh(_ axis: Axis2D, _ value: Double) {
-        if axis == .vertical { w = value - x } else { h = value - y }
-    }
+    return best ?? 0
 }
 
 extension ZoneLayout {
@@ -36,80 +38,73 @@ extension ZoneLayout {
     public mutating func split(_ index: Int, _ axis: Axis2D, at position: Double) -> Bool {
         guard zones.indices.contains(index) else { return false }
         let zone = zones[index]
-        guard position - zone.low(axis) >= ZoneLayout.minSize - tolerance,
-              zone.high(axis) - position >= ZoneLayout.minSize - tolerance else { return false }
         var first = zone, second = zone
-        first.setHigh(axis, position)
-        second.setLow(axis, position)
+        switch axis {
+        case .vertical:
+            guard position - zone.minX >= ZoneLayout.minSize - tolerance,
+                  zone.maxX - position >= ZoneLayout.minSize - tolerance else { return false }
+            first.w = position - zone.minX
+            second.x = position
+            second.w = zone.maxX - position
+        case .horizontal:
+            guard position - zone.minY >= ZoneLayout.minSize - tolerance,
+                  zone.maxY - position >= ZoneLayout.minSize - tolerance else { return false }
+            first.h = position - zone.minY
+            second.y = position
+            second.h = zone.maxY - position
+        }
         zones[index] = first
         zones.insert(second, at: index + 1)
         return true
     }
 
+    /// Adds a zone in the middle of the screen and returns its index.
     @discardableResult
-    public mutating func merge(_ a: Int, _ b: Int) -> Bool {
-        guard a != b, zones.indices.contains(a), zones.indices.contains(b) else { return false }
-        let p = zones[a], q = zones[b]
-        let x = min(p.minX, q.minX), y = min(p.minY, q.minY)
-        let union = FracRect(x: x, y: y, w: max(p.maxX, q.maxX) - x, h: max(p.maxY, q.maxY) - y)
-        guard abs(union.area - p.area - q.area) < tolerance else { return false }
-        zones[min(a, b)] = union
-        zones.remove(at: max(a, b))
+    public mutating func addZone() -> Int {
+        zones.append(FracRect(x: 0.35, y: 0.35, w: 0.3, h: 0.3))
+        return zones.count - 1
+    }
+
+    /// Removes a zone. A layout always keeps at least one.
+    @discardableResult
+    public mutating func removeZone(_ index: Int) -> Bool {
+        guard zones.count > 1, zones.indices.contains(index) else { return false }
+        zones.remove(at: index)
         return true
     }
+}
 
-    public func dividers() -> [ZoneDivider] {
-        var result: [ZoneDivider] = []
-        for axis in [Axis2D.vertical, .horizontal] {
-            var positions: [Double] = []
-            for zone in zones where zone.high(axis) < 1 - tolerance {
-                if !positions.contains(where: { abs($0 - zone.high(axis)) < tolerance }) {
-                    positions.append(zone.high(axis))
-                }
-            }
-            for position in positions.sorted() {
-                var before = zones.indices.filter { abs(zones[$0].high(axis) - position) < tolerance }
-                var after = zones.indices.filter { abs(zones[$0].low(axis) - position) < tolerance }
-                // Group the zones that face each other; each group moves on its own.
-                while !before.isEmpty {
-                    var left = [before.removeFirst()]
-                    var right: [Int] = []
-                    var grew = true
-                    while grew {
-                        grew = false
-                        for i in after where left.contains(where: { overlaps($0, i, axis) }) {
-                            right.append(i); grew = true
-                        }
-                        after.removeAll { right.contains($0) }
-                        for i in before where right.contains(where: { overlaps($0, i, axis) }) {
-                            left.append(i); grew = true
-                        }
-                        before.removeAll { left.contains($0) }
-                    }
-                    let all = left + right
-                    result.append(ZoneDivider(
-                        axis: axis, position: position,
-                        start: all.map { zones[$0].from(axis) }.min()!,
-                        end: all.map { zones[$0].to(axis) }.max()!,
-                        before: left, after: right))
-                }
-            }
+extension FracRect {
+    /// This zone after dragging `edges` by (dx, dy), as fractions of the screen.
+    /// Stays on screen, keeps the minimum size, and sticks to the screen edges and
+    /// to the edges of `others` when within `snapX` / `snapY`.
+    public func dragged(_ edges: Edges, dx: Double = 0, dy: Double = 0,
+                        others: [FracRect] = [], snapX: Double = 0, snapY: Double = 0) -> FracRect {
+        let xs = [0.0, 1.0] + others.flatMap { [$0.minX, $0.maxX] }
+        let ys = [0.0, 1.0] + others.flatMap { [$0.minY, $0.maxY] }
+        let minSize = ZoneLayout.minSize
+
+        if edges == .all {
+            var moveX = dx + snapOffset([minX + dx, maxX + dx], xs, snapX)
+            var moveY = dy + snapOffset([minY + dy, maxY + dy], ys, snapY)
+            moveX = clamp(moveX, -minX, 1 - maxX)
+            moveY = clamp(moveY, -minY, 1 - maxY)
+            return FracRect(x: x + moveX, y: y + moveY, w: w, h: h)
         }
-        return result
-    }
 
-    private func overlaps(_ a: Int, _ b: Int, _ axis: Axis2D) -> Bool {
-        min(zones[a].to(axis), zones[b].to(axis)) - max(zones[a].from(axis), zones[b].from(axis)) > tolerance
-    }
-
-    @discardableResult
-    public mutating func move(_ divider: ZoneDivider, to position: Double) -> Double {
-        let lower = divider.before.map { zones[$0].low(divider.axis) + ZoneLayout.minSize }.max() ?? 0
-        let upper = divider.after.map { zones[$0].high(divider.axis) - ZoneLayout.minSize }.min() ?? 1
-        guard lower <= upper else { return divider.position }
-        let clamped = min(max(position, lower), upper)
-        for i in divider.before { zones[i].setHigh(divider.axis, clamped) }
-        for i in divider.after { zones[i].setLow(divider.axis, clamped) }
-        return clamped
+        var left = minX, right = maxX, top = minY, bottom = maxY
+        if edges.contains(.left) {
+            left = clamp(left + dx + snapOffset([left + dx], xs, snapX), 0, right - minSize)
+        }
+        if edges.contains(.right) {
+            right = clamp(right + dx + snapOffset([right + dx], xs, snapX), left + minSize, 1)
+        }
+        if edges.contains(.top) {
+            top = clamp(top + dy + snapOffset([top + dy], ys, snapY), 0, bottom - minSize)
+        }
+        if edges.contains(.bottom) {
+            bottom = clamp(bottom + dy + snapOffset([bottom + dy], ys, snapY), top + minSize, 1)
+        }
+        return FracRect(x: left, y: top, w: right - left, h: bottom - top)
     }
 }

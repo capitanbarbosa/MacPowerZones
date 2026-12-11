@@ -2,6 +2,15 @@ import XCTest
 @testable import FancyZonesCore
 
 final class ZoneEditingTests: XCTestCase {
+    let zone = FracRect(x: 0.2, y: 0.2, w: 0.3, h: 0.3)
+
+    private func assertEqual(_ a: FracRect, _ b: FracRect, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(a.x, b.x, accuracy: 1e-9, file: file, line: line)
+        XCTAssertEqual(a.y, b.y, accuracy: 1e-9, file: file, line: line)
+        XCTAssertEqual(a.w, b.w, accuracy: 1e-9, file: file, line: line)
+        XCTAssertEqual(a.h, b.h, accuracy: 1e-9, file: file, line: line)
+    }
+
     func testSplit() {
         var layout = ZoneLayout.columns(1)
         XCTAssertTrue(layout.split(0, .vertical, at: 0.5))
@@ -16,34 +25,54 @@ final class ZoneEditingTests: XCTestCase {
         XCTAssertEqual(layout.zones.count, 1)
     }
 
-    func testMergeOnlyWhenResultIsARectangle() {
-        var layout = ZoneLayout.grid(columns: 2, rows: 2)
-        XCTAssertFalse(layout.merge(0, 3), "diagonal zones")
-        XCTAssertTrue(layout.merge(0, 1))
-        XCTAssertEqual(layout.zones.first, FracRect(x: 0, y: 0, w: 1, h: 0.5))
-        XCTAssertEqual(layout.zones.count, 3)
-    }
-
-    func testGridDividersMoveIndependently() {
-        let vertical = ZoneLayout.grid(columns: 2, rows: 2).dividers().filter { $0.axis == .vertical }
-        XCTAssertEqual(vertical.count, 2)
-    }
-
-    func testTallZoneSharesOneDivider() {
+    func testAddZoneAddsACentredZoneAndReturnsItsIndex() {
         var layout = ZoneLayout.columns(2)
-        _ = layout.split(1, .horizontal, at: 0.5)
-        let vertical = layout.dividers().filter { $0.axis == .vertical }
-        XCTAssertEqual(vertical.count, 1)
-        XCTAssertEqual(vertical[0].after.count, 2)
+        XCTAssertEqual(layout.addZone(), 2)
+        assertEqual(layout.zones[2], FracRect(x: 0.35, y: 0.35, w: 0.3, h: 0.3))
     }
 
-    func testMoveResizesBothSidesAndClamps() {
+    func testRemoveZoneKeepsAtLeastOne() {
         var layout = ZoneLayout.columns(2)
-        let divider = layout.dividers()[0]
-        XCTAssertEqual(layout.move(divider, to: 0.7), 0.7, accuracy: 1e-9)
-        XCTAssertEqual(layout.zones[0].w, 0.7, accuracy: 1e-9)
-        XCTAssertEqual(layout.zones[1].x, 0.7, accuracy: 1e-9)
-        XCTAssertEqual(layout.zones[1].w, 0.3, accuracy: 1e-9)
-        XCTAssertEqual(layout.move(layout.dividers()[0], to: 2), 1 - ZoneLayout.minSize, accuracy: 1e-9)
+        XCTAssertTrue(layout.removeZone(0))
+        XCTAssertFalse(layout.removeZone(0))
+        XCTAssertEqual(layout.zones.count, 1)
+    }
+
+    func testMoveIsClampedToTheScreen() {
+        assertEqual(zone.dragged(.all, dx: 5, dy: -5), FracRect(x: 0.7, y: 0, w: 0.3, h: 0.3))
+        assertEqual(zone.dragged(.all, dx: 0.1, dy: 0.1), FracRect(x: 0.3, y: 0.3, w: 0.3, h: 0.3))
+    }
+
+    func testResizeFromACorner() {
+        assertEqual(zone.dragged([.right, .bottom], dx: 0.1, dy: 0.2), FracRect(x: 0.2, y: 0.2, w: 0.4, h: 0.5))
+        assertEqual(zone.dragged([.left, .top], dx: -0.1, dy: -0.1), FracRect(x: 0.1, y: 0.1, w: 0.4, h: 0.4))
+    }
+
+    func testResizeHasAMinimumSizeAndStaysOnScreen() {
+        let min = ZoneLayout.minSize
+        XCTAssertEqual(zone.dragged(.right, dx: -1).w, min, accuracy: 1e-9)
+        let shrunk = zone.dragged(.left, dx: 5)
+        XCTAssertEqual(shrunk.w, min, accuracy: 1e-9)
+        XCTAssertEqual(shrunk.maxX, 0.5, accuracy: 1e-9)
+        XCTAssertEqual(zone.dragged(.left, dx: -5).x, 0, accuracy: 1e-9)
+        XCTAssertEqual(zone.dragged(.bottom, dy: 5).maxY, 1, accuracy: 1e-9)
+    }
+
+    func testResizeSnapsToANeighbourEdge() {
+        let other = FracRect(x: 0.6, y: 0, w: 0.3, h: 0.3)
+        let snapped = zone.dragged(.right, dx: 0.095, others: [other], snapX: 0.02)
+        XCTAssertEqual(snapped.maxX, 0.6, accuracy: 1e-9)
+    }
+
+    func testMoveSnapsEitherEdge() {
+        let other = FracRect(x: 0.6, y: 0, w: 0.3, h: 0.3)
+        let snapped = zone.dragged(.all, dx: 0.098, others: [other], snapX: 0.02)
+        XCTAssertEqual(snapped.maxX, 0.6, accuracy: 1e-9)
+        XCTAssertEqual(snapped.w, 0.3, accuracy: 1e-9)
+    }
+
+    func testNoSnapWhenFarAway() {
+        let other = FracRect(x: 0.6, y: 0, w: 0.3, h: 0.3)
+        XCTAssertEqual(zone.dragged(.right, dx: 0.05, others: [other], snapX: 0.02).maxX, 0.55, accuracy: 1e-9)
     }
 }

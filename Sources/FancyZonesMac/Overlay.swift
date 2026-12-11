@@ -7,7 +7,10 @@ private final class ZonesView: NSView {
     override var isFlipped: Bool { true }
 
     override func draw(_ dirtyRect: NSRect) {
-        for (index, frame) in frames.enumerated() {
+        // The highlighted zone is drawn last so it stays visible where zones overlap.
+        let order = frames.indices.filter { $0 != highlight } + frames.indices.filter { $0 == highlight }
+        for index in order {
+            let frame = frames[index]
             let active = index == highlight
             let path = NSBezierPath(roundedRect: frame, xRadius: 10, yRadius: 10)
             NSColor.controlAccentColor.withAlphaComponent(active ? 0.45 : 0.15).setFill()

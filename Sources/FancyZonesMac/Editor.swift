@@ -5,7 +5,7 @@ import FancyZonesCore
 final class EditorModel: ObservableObject {
     @Published var layout: ZoneLayout
     @Published var gap: Double
-    @Published var selection: [Int] = []
+    @Published var selection: Int?
 
     init(layout: ZoneLayout, gap: Double) {
         self.layout = layout
@@ -14,25 +14,38 @@ final class EditorModel: ObservableObject {
 
     func apply(_ template: ZoneLayout) {
         layout = template
-        selection = []
+        selection = nil
+    }
+
+    func addZone() { selection = layout.addZone() }
+
+    func deleteSelected() {
+        guard let index = selection, layout.removeZone(index) else { return NSSound.beep() }
+        selection = nil
     }
 
     func split(_ axis: Axis2D) {
-        guard selection.count == 1, layout.zones.indices.contains(selection[0]) else { return }
-        let zone = layout.zones[selection[0]]
+        guard let index = selection, layout.zones.indices.contains(index) else { return }
+        let zone = layout.zones[index]
         let middle = axis == .vertical ? zone.x + zone.w / 2 : zone.y + zone.h / 2
-        if layout.split(selection[0], axis, at: middle) { selection = [] } else { NSSound.beep() }
-    }
-
-    func merge() {
-        guard selection.count == 2 else { return }
-        if layout.merge(selection[0], selection[1]) { selection = [] } else { NSSound.beep() }
+        if !layout.split(index, axis, at: middle) { NSSound.beep() }
     }
 }
 
 private final class CanvasView: NSView {
+    private struct Drag {
+        let index: Int
+        let start: CGPoint
+        let original: FracRect
+        let edges: Edges
+    }
+
     private let model: EditorModel
-    private var dragging: ZoneDivider?
+    private var drag: Drag?
+    /// How close to an edge (in points) a click grabs it for resizing.
+    private let reach: CGFloat = 10
+    /// How close (in points) an edge must be to another edge to stick to it.
+    private let snapDistance = 8.0
 
     init(model: EditorModel) {
         self.model = model
@@ -43,53 +56,97 @@ private final class CanvasView: NSView {
 
     override var isFlipped: Bool { true }
 
+    private func rect(_ zone: FracRect) -> CGRect {
+        CGRect(x: zone.x * bounds.width, y: zone.y * bounds.height,
+               width: zone.w * bounds.width, height: zone.h * bounds.height)
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         NSColor.black.withAlphaComponent(0.55).setFill()
         bounds.fill()
-        for (index, zone) in model.layout.zones.enumerated() {
-            let selected = model.selection.contains(index)
-            let frame = Geometry.frame(of: zone, in: bounds, gap: max(model.gap, 2))
-            let path = NSBezierPath(roundedRect: frame, xRadius: 10, yRadius: 10)
-            NSColor.controlAccentColor.withAlphaComponent(selected ? 0.6 : 0.25).setFill()
-            path.fill()
-            NSColor.white.setStroke()
-            path.lineWidth = selected ? 3 : 1
-            path.stroke()
+        let zones = model.layout.zones
+        for index in zones.indices where index != model.selection { drawZone(index, selected: false) }
+        if let selected = model.selection, zones.indices.contains(selected) {
+            drawZone(selected, selected: true)
+            drawHandles(around: rect(zones[selected]))
         }
+    }
+
+    private func drawZone(_ index: Int, selected: Bool) {
+        let zone = model.layout.zones[index]
+        let frame = Geometry.frame(of: zone, in: bounds, gap: model.gap)
+        let path = NSBezierPath(roundedRect: frame, xRadius: 10, yRadius: 10)
+        NSColor.controlAccentColor.withAlphaComponent(selected ? 0.6 : 0.3).setFill()
+        path.fill()
+        NSColor.white.setStroke()
+        path.lineWidth = selected ? 3 : 1
+        path.stroke()
+        let label = "\(index + 1)" as NSString
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.boldSystemFont(ofSize: 22), .foregroundColor: NSColor.white,
+        ]
+        let size = label.size(withAttributes: attributes)
+        label.draw(at: CGPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2),
+                   withAttributes: attributes)
+    }
+
+    private func drawHandles(around box: CGRect) {
+        let outline = NSBezierPath(rect: box)
+        outline.setLineDash([6, 4], count: 2, phase: 0)
+        NSColor.white.setStroke()
+        outline.stroke()
+        for x in [box.minX, box.midX, box.maxX] {
+            for y in [box.minY, box.midY, box.maxY] where !(x == box.midX && y == box.midY) {
+                let handle = NSBezierPath(rect: CGRect(x: x - 5, y: y - 5, width: 10, height: 10))
+                NSColor.white.setFill()
+                handle.fill()
+                NSColor.controlAccentColor.setStroke()
+                handle.stroke()
+            }
+        }
+    }
+
+    /// The edges of `zone` that a click at `point` grabs, if any.
+    private func edges(at point: CGPoint, of zone: FracRect) -> Edges? {
+        let box = rect(zone)
+        guard box.insetBy(dx: -reach, dy: -reach).contains(point) else { return nil }
+        var edges: Edges = []
+        if abs(point.x - box.minX) <= reach { edges.insert(.left) }
+        else if abs(point.x - box.maxX) <= reach { edges.insert(.right) }
+        if abs(point.y - box.minY) <= reach { edges.insert(.top) }
+        else if abs(point.y - box.maxY) <= reach { edges.insert(.bottom) }
+        return edges.isEmpty ? nil : edges
     }
 
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
-        let x = point.x / bounds.width, y = point.y / bounds.height
-        let reach = max(model.gap, 12)
-        dragging = model.layout.dividers().first { divider in
-            let vertical = divider.axis == .vertical
-            let across = vertical ? x : y, along = vertical ? y : x
-            let length = vertical ? bounds.width : bounds.height
-            return abs(across - divider.position) * length <= reach
-                && along >= divider.start && along <= divider.end
-        }
-        guard dragging == nil, let index = model.layout.zoneIndex(atX: x, y: y) else { return }
-        if event.modifierFlags.contains(.shift) {
-            if let found = model.selection.firstIndex(of: index) {
-                model.selection.remove(at: found)
-            } else {
-                model.selection = Array((model.selection + [index]).suffix(2))
-            }
+        let zones = model.layout.zones
+        if let selected = model.selection, zones.indices.contains(selected),
+           let edges = edges(at: point, of: zones[selected]) {
+            drag = Drag(index: selected, start: point, original: zones[selected], edges: edges)
+        } else if let index = model.layout.zoneIndex(atX: point.x / bounds.width, y: point.y / bounds.height) {
+            model.selection = index
+            drag = Drag(index: index, start: point, original: zones[index], edges: .all)
         } else {
-            model.selection = [index]
+            model.selection = nil
         }
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard var divider = dragging else { return }
+        guard let drag, model.layout.zones.indices.contains(drag.index) else { return }
         let point = convert(event.locationInWindow, from: nil)
-        let position = divider.axis == .vertical ? point.x / bounds.width : point.y / bounds.height
-        divider.position = model.layout.move(divider, to: position)
-        dragging = divider
+        let snapping = !event.modifierFlags.contains(.option)
+        let others = model.layout.zones.enumerated().filter { $0.offset != drag.index }.map(\.element)
+        model.layout.zones[drag.index] = drag.original.dragged(
+            drag.edges,
+            dx: Double(point.x - drag.start.x) / bounds.width,
+            dy: Double(point.y - drag.start.y) / bounds.height,
+            others: others,
+            snapX: snapping ? snapDistance / bounds.width : 0,
+            snapY: snapping ? snapDistance / bounds.height : 0)
     }
 
-    override func mouseUp(with event: NSEvent) { dragging = nil }
+    override func mouseUp(with event: NSEvent) { drag = nil }
 }
 
 private struct Toolbar: View {
@@ -98,26 +155,32 @@ private struct Toolbar: View {
     let cancel: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
-            Menu("Template") {
-                Button("2 columns") { model.apply(.columns(2)) }
-                Button("3 columns") { model.apply(.columns(3)) }
-                Button("2 rows") { model.apply(.rows(2)) }
-                Button("2 × 2 grid") { model.apply(.grid(columns: 2, rows: 2)) }
-                Button("Large centre") { model.apply(.priority) }
-                Button("One zone") { model.apply(.columns(1)) }
+        VStack(spacing: 8) {
+            Text("Drag a zone to move it, drag its edges to resize. Hold ⌥ to skip snapping.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                Menu("Template") {
+                    Button("2 columns") { model.apply(.columns(2)) }
+                    Button("3 columns") { model.apply(.columns(3)) }
+                    Button("2 rows") { model.apply(.rows(2)) }
+                    Button("2 × 2 grid") { model.apply(.grid(columns: 2, rows: 2)) }
+                    Button("Large centre") { model.apply(.priority) }
+                    Button("One zone") { model.apply(.columns(1)) }
+                }
+                .frame(width: 120)
+                Button("New zone") { model.addZone() }
+                Button("Split left | right") { model.split(.vertical) }
+                    .disabled(model.selection == nil)
+                Button("Split top / bottom") { model.split(.horizontal) }
+                    .disabled(model.selection == nil)
+                Button("Delete") { model.deleteSelected() }
+                    .disabled(model.selection == nil || model.layout.zones.count < 2)
+                Text("Gap")
+                Slider(value: $model.gap, in: 0...32, step: 2).frame(width: 120)
+                Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
+                Button("Save", action: save).keyboardShortcut(.defaultAction)
             }
-            .frame(width: 120)
-            Button("Split left | right") { model.split(.vertical) }
-                .disabled(model.selection.count != 1)
-            Button("Split top / bottom") { model.split(.horizontal) }
-                .disabled(model.selection.count != 1)
-            Button("Merge") { model.merge() }
-                .disabled(model.selection.count != 2)
-            Text("Gap")
-            Slider(value: $model.gap, in: 0...32, step: 2).frame(width: 120)
-            Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
-            Button("Save", action: save).keyboardShortcut(.defaultAction)
         }
         .padding(12)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))

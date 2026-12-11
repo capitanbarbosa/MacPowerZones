@@ -37,10 +37,16 @@ public struct ZoneLayout: Codable, Equatable {
         FracRect(x: 0.75, y: 0, w: 0.25, h: 1),
     ])
 
+    /// The zone under a point. Where zones overlap, the smallest one wins,
+    /// so a small zone drawn on top of a large one can still be reached.
     public func zoneIndex(atX x: Double, y: Double) -> Int? {
         let slack = 1e-9
-        return zones.firstIndex {
-            x >= $0.minX - slack && x <= $0.maxX + slack && y >= $0.minY - slack && y <= $0.maxY + slack
+        var best: Int?
+        for (index, zone) in zones.enumerated()
+        where x >= zone.minX - slack && x <= zone.maxX + slack
+            && y >= zone.minY - slack && y <= zone.maxY + slack {
+            if best == nil || zone.area < zones[best!].area - 1e-12 { best = index }
         }
+        return best
     }
 }

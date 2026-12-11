@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-09-fancyzones-mac-design.md`
 
+> **Superseded in part:** after Task 7 the editor was changed to freeform, overlapping zones. The grid-only `merge`, `dividers` and `move` code in Tasks 2 and 6 no longer exists; see the spec and the git history.
+
 ## Global Constraints
 
 - Minimum macOS 14 in `Package.swift` and `Info.plist`; the target machine runs macOS 26 on Apple silicon.

@@ -14,7 +14,7 @@ In version 1:
 - A visual zone editor.
 - A separate saved layout for each display.
 
-Not in version 1: keyboard snapping, spanning several zones, overlapping freeform zones, per-Space layouts, licensing, auto-update, notarization, Mac App Store.
+Not in version 1: keyboard snapping, spanning several zones, per-Space layouts, licensing, auto-update, notarization, Mac App Store.
 
 ## Approach
 
@@ -35,16 +35,16 @@ A drag counts as a window drag only if the window's position changes while the m
 
 ### Editor
 
-Opened from the menu bar, for the display the user picks.
+Opened from the menu bar, for the display the user picks. Zones are freeform: they can sit anywhere, overlap, and be any size above the minimum.
 
 - Start from a template: columns, rows, grid, or a large centre zone with sides.
-- Split a zone horizontally or vertically.
-- Drag a divider to resize the zones on both sides of it. A minimum zone size applies.
-- Merge neighbouring zones when together they form a rectangle.
-- Set the gap between zones.
+- Click a zone to select it. Drag it to move it; drag an edge or corner to resize it.
+- Edges stick to the screen edges and to other zones' edges within 8 points. Holding Option turns this off.
+- Add a new zone, delete the selected one (at least one always remains), or split the selected zone in half.
+- Set the gap between zones. It is applied when drawing and snapping, not stored in the zone rectangles.
 - Save, or cancel and keep the previous layout.
 
-Zones never overlap and always cover the whole usable area of the display. The gap is applied when drawing and snapping, not stored in the zone rectangles.
+Zones always stay on screen. Where zones overlap, the smallest zone under the pointer is the one that is selected in the editor and snapped to when dropping a window.
 
 ### Displays
 
@@ -58,7 +58,7 @@ Each display is identified by its UUID and keeps its own layout, including after
 
 | Unit | Job | Depends on |
 |---|---|---|
-| ZoneModel | Split, merge, resize, templates, hit testing. Pure Swift. | nothing |
+| ZoneModel | Split, add, remove, move, resize, snap, templates, hit testing. Pure Swift. | nothing |
 | LayoutStore | Load and save layouts | ZoneModel |
 | DisplayRegistry | List displays, their UUIDs and visible frames; convert between AppKit and Accessibility coordinates | AppKit |
 | DragMonitor | Watch global mouse, Shift and Escape events; report drag start, move and drop | WindowController |
@@ -80,9 +80,9 @@ ZoneModel and LayoutStore live in a library target so they can be tested without
 
 ## Testing
 
-Automated tests: templates, split, merge, resize limits, hit testing, coordinate conversion, saving and loading, damaged-file recovery.
+Automated tests: templates, split, add and remove, move and resize limits, edge snapping, overlapping hit testing, coordinate conversion, saving and loading, damaged-file recovery.
 
-Manual checklist: Shift pressed before and during a drag; Escape; text selection with Shift held; a window with a minimum size (System Settings); permission granted while running; editor save and cancel; a second display connected, disconnected and reconnected.
+Manual checklist: Shift pressed before and during a drag; Escape; text selection with Shift held; a window with a minimum size (System Settings); permission granted while running; editor move, resize, overlap, save and cancel; a second display connected, disconnected and reconnected.
 
 ## Done when
 

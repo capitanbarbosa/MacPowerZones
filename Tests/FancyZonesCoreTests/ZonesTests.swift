@@ -21,4 +21,13 @@ final class ZonesTests: XCTestCase {
         XCTAssertEqual(layout.zoneIndex(atX: 1, y: 1), 1)
         XCTAssertNil(layout.zoneIndex(atX: 1.2, y: 0.5))
     }
+
+    func testOverlappingZonesPickTheSmallestUnderThePointer() {
+        let layout = ZoneLayout(zones: [
+            FracRect(x: 0, y: 0, w: 1, h: 1),
+            FracRect(x: 0.4, y: 0.4, w: 0.2, h: 0.2),
+        ])
+        XCTAssertEqual(layout.zoneIndex(atX: 0.5, y: 0.5), 1)
+        XCTAssertEqual(layout.zoneIndex(atX: 0.1, y: 0.1), 0)
+    }
 }
