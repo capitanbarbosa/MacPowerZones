@@ -127,6 +127,8 @@ private final class CanvasView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
+        // The toolbar sits above the zones: clicks on it never reach the zones underneath.
+        if subviews.contains(where: { $0.frame.contains(point) }) { return }
         let zones = model.layout.zones
         if let selected = model.selection, zones.indices.contains(selected),
            let edges = edges(at: point, of: zones[selected]) {
@@ -203,7 +205,8 @@ private struct Toolbar: View {
             }
         }
         .padding(12)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.primary.opacity(0.2)))
         .fixedSize()
     }
 }
