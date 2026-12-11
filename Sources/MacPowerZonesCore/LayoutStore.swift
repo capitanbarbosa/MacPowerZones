@@ -5,7 +5,20 @@ public struct Config: Codable, Equatable {
     public var version = Config.currentVersion
     public var gap = 0.0
     public var layouts: [String: ZoneLayout] = [:]
+    /// Templates the user saved; available on every display.
+    public var templates: [LayoutTemplate] = []
     public init() {}
+
+    private enum CodingKeys: String, CodingKey { case version, gap, layouts, templates }
+
+    /// Files saved before templates existed have no `templates` key and must still load.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        version = try values.decode(Int.self, forKey: .version)
+        gap = try values.decode(Double.self, forKey: .gap)
+        layouts = try values.decode([String: ZoneLayout].self, forKey: .layouts)
+        templates = try values.decodeIfPresent([LayoutTemplate].self, forKey: .templates) ?? []
+    }
 
     public func layout(for displayID: String) -> ZoneLayout {
         layouts[displayID] ?? .columns(3)

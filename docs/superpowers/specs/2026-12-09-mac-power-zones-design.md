@@ -37,7 +37,8 @@ A drag counts as a window drag only if the window's position changes while the m
 
 Opened from the menu bar, for the display the user picks. Zones are freeform: they can sit anywhere, overlap, and be any size above the minimum.
 
-- Start from a template: columns, rows, grid, or a large centre zone with sides.
+- Start from a template: the built-in ones (columns, rows, grid, a large centre zone with sides, one zone) or ones the user saved. The template menu shows the name of the template the zones match, or "Custom" once they have been edited.
+- "New template" saves the current zones under a name. Names must be unique and not empty. A saved template can be renamed from the template menu. Saved templates are stored immediately, are shared by all displays, and are kept even if the editor is cancelled.
 - Click a zone to select it. Drag it to move it; drag an edge or corner to resize it.
 - Edges stick to the screen edges and to other zones' edges within 8 points. Holding Option turns this off.
 - Add a new zone, or delete the selected one (at least one always remains).

@@ -7,9 +7,67 @@ final class EditorModel: ObservableObject {
     @Published var gap: Double
     @Published var selection: Int?
 
-    init(layout: ZoneLayout, gap: Double) {
+    /// Templates the user saved. Every change is reported through `onTemplatesChange`.
+    @Published var templates: [LayoutTemplate]
+    private let onTemplatesChange: ([LayoutTemplate]) -> Void
+
+    init(layout: ZoneLayout, gap: Double, templates: [LayoutTemplate],
+         onTemplatesChange: @escaping ([LayoutTemplate]) -> Void) {
         self.layout = layout
         self.gap = gap
+        self.templates = templates
+        self.onTemplatesChange = onTemplatesChange
+    }
+
+    /// What the template menu shows: the template these zones came from, or "Custom" once edited.
+    var currentTemplateName: String {
+        LayoutTemplate.name(matching: layout, among: templates) ?? "Custom"
+    }
+
+    /// Index of the saved template matching the current zones, if any (the one Rename applies to).
+    var currentCustomIndex: Int? {
+        templates.firstIndex { $0.layout == layout }
+    }
+
+    func newTemplate() {
+        guard let name = askForName(title: "Add new template",
+                                    message: "Saves the current zones so you can use them again.",
+                                    initial: LayoutTemplate.suggestedName(among: templates),
+                                    button: "Save", excluding: nil) else { return }
+        templates.append(LayoutTemplate(name: name, layout: layout))
+        onTemplatesChange(templates)
+    }
+
+    func renameTemplate(at index: Int) {
+        guard templates.indices.contains(index),
+              let name = askForName(title: "Rename template", message: "Choose a new name.",
+                                    initial: templates[index].name, button: "Rename",
+                                    excluding: index) else { return }
+        templates[index].name = name
+        onTemplatesChange(templates)
+    }
+
+    /// Asks until the name is usable. Returns nil if the user cancels.
+    private func askForName(title: String, message: String, initial: String,
+                            button: String, excluding index: Int?) -> String? {
+        var text = initial
+        var info = message
+        while true {
+            let alert = NSAlert()
+            alert.messageText = title
+            alert.informativeText = info
+            alert.addButton(withTitle: button)
+            alert.addButton(withTitle: "Cancel")
+            let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+            field.stringValue = text
+            alert.accessoryView = field
+            alert.window.initialFirstResponder = field
+            guard alert.runModal() == .alertFirstButtonReturn else { return nil }
+            let name = LayoutTemplate.cleaned(field.stringValue)
+            if LayoutTemplate.isNameAvailable(name, among: templates, excluding: index) { return name }
+            info = name.isEmpty ? "Enter a name." : "“\(name)” is already used. Pick another name."
+            text = name
+        }
     }
 
     func apply(_ template: ZoneLayout) {
@@ -178,15 +236,23 @@ private struct Toolbar: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             HStack(spacing: 10) {
-                Menu("Template") {
-                    Button("2 columns") { model.apply(.columns(2)) }
-                    Button("3 columns") { model.apply(.columns(3)) }
-                    Button("2 rows") { model.apply(.rows(2)) }
-                    Button("2 × 2 grid") { model.apply(.grid(columns: 2, rows: 2)) }
-                    Button("Large centre") { model.apply(.priority) }
-                    Button("One zone") { model.apply(.columns(1)) }
+                Button("New template") { model.newTemplate() }
+                Menu(model.currentTemplateName) {
+                    ForEach(LayoutTemplate.builtIn, id: \.name) { template in
+                        Button(template.name) { model.apply(template.layout) }
+                    }
+                    if !model.templates.isEmpty {
+                        Divider()
+                        ForEach(model.templates.indices, id: \.self) { index in
+                            Button(model.templates[index].name) { model.apply(model.templates[index].layout) }
+                        }
+                    }
+                    if let index = model.currentCustomIndex {
+                        Divider()
+                        Button("Rename “\(model.templates[index].name)”…") { model.renameTemplate(at: index) }
+                    }
                 }
-                .frame(width: 120)
+                .frame(minWidth: 120)
                 Button("New zone") { model.addZone() }
                 Menu("Order") {
                     Button("Bring to Front") { model.arrange(.front) }
@@ -223,10 +289,11 @@ final class EditorController {
     private var window: NSWindow?
     private var observation: Any?
 
-    init(display: Display, layout: ZoneLayout, gap: Double,
+    init(display: Display, layout: ZoneLayout, gap: Double, templates: [LayoutTemplate],
+         onTemplatesChange: @escaping ([LayoutTemplate]) -> Void,
          onSave: @escaping (ZoneLayout, Double) -> Void, onClose: @escaping () -> Void) {
         self.display = display
-        self.model = EditorModel(layout: layout, gap: gap)
+        self.model = EditorModel(layout: layout, gap: gap, templates: templates, onTemplatesChange: onTemplatesChange)
         self.onSave = onSave
         self.onClose = onClose
     }

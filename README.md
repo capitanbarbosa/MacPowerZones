@@ -20,6 +20,7 @@ Layouts are saved in `~/Library/Application Support/MacPowerZones/layouts.json`.
 - [ ] Shift-select text: no zones appear.
 - [ ] Resize a window with Shift held: no zones appear.
 - [ ] Snap System Settings into a small zone: it sits at the zone's top-left.
+- [ ] Templates: the menu shows the name of the template you picked and says Custom after an edit; New template saves one; Rename works; names that are empty or already used are refused; saved templates are still there after quitting.
 - [ ] Editor: template, new zone, drag a zone, resize by an edge and a corner, overlap two zones, change the order, delete, change gap, Save; then change and Cancel.
 - [ ] Overlapping zones: dropping a window on the overlap picks the topmost zone; after changing the order with the Order menu, it picks the new topmost.
 - [ ] ⌘-click on an overlap selects the zone underneath, and repeating cycles through them.

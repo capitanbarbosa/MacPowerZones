@@ -74,9 +74,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         editor?.close()
         editor = EditorController(
             display: display, layout: config.layout(for: id), gap: config.gap,
+            templates: config.templates,
+            onTemplatesChange: { [weak self] in self?.saveTemplates($0) },
             onSave: { [weak self] layout, gap in self?.save(layout, gap: gap, for: id) },
             onClose: { [weak self] in self?.editor = nil })
         editor?.show()
+    }
+
+    /// Templates are saved as soon as they change, whether or not the layout is saved.
+    private func saveTemplates(_ templates: [LayoutTemplate]) {
+        config.templates = templates
+        do { try store.save(config) } catch { NSAlert(error: error).runModal() }
     }
 
     private func save(_ layout: ZoneLayout, gap: Double, for id: String) {
