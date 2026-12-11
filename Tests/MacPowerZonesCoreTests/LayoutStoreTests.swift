@@ -13,7 +13,7 @@ final class LayoutStoreTests: XCTestCase {
 
     func testMissingFileGivesDefaults() {
         let config = LayoutStore(url: url).load()
-        XCTAssertEqual(config.gap, 8)
+        XCTAssertEqual(config.gap, 0)
         XCTAssertEqual(config.layout(for: "new display"), ZoneLayout.columns(3))
     }
 

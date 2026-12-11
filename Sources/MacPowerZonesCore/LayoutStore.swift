@@ -3,7 +3,7 @@ import Foundation
 public struct Config: Codable, Equatable {
     public static let currentVersion = 1
     public var version = Config.currentVersion
-    public var gap = 8.0
+    public var gap = 0.0
     public var layouts: [String: ZoneLayout] = [:]
     public init() {}
 
