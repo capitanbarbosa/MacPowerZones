@@ -11,22 +11,37 @@ final class EditorModel: ObservableObject {
     @Published var templates: [LayoutTemplate]
     private let onTemplatesChange: ([LayoutTemplate]) -> Void
 
-    init(layout: ZoneLayout, gap: Double, templates: [LayoutTemplate],
+    /// The template these zones belong to. Edits stay in it, and Save overwrites it.
+    @Published var activeTemplate: String?
+
+    init(layout: ZoneLayout, gap: Double, templates: [LayoutTemplate], activeTemplate: String?,
          onTemplatesChange: @escaping ([LayoutTemplate]) -> Void) {
         self.layout = layout
         self.gap = gap
         self.templates = templates
         self.onTemplatesChange = onTemplatesChange
+        if let activeTemplate, LayoutTemplate.layout(named: activeTemplate, among: templates) != nil {
+            self.activeTemplate = activeTemplate
+        } else {
+            self.activeTemplate = LayoutTemplate.name(matching: layout, among: templates)
+        }
     }
 
-    /// What the template menu shows: the template these zones came from, or "Custom" once edited.
-    var currentTemplateName: String {
-        LayoutTemplate.name(matching: layout, among: templates) ?? "Custom"
-    }
+    /// What the template menu shows: the template being edited, or "Custom" when there is none.
+    var currentTemplateName: String { activeTemplate ?? "Custom" }
 
-    /// Index of the saved template matching the current zones, if any (the one Rename applies to).
+    /// Index of the saved template being edited, if any (the one Rename applies to).
     var currentCustomIndex: Int? {
-        templates.firstIndex { $0.layout == layout }
+        guard let activeTemplate else { return nil }
+        return templates.firstIndex { $0.name == activeTemplate }
+    }
+
+    /// Called on Save: writes the zones back into the template being edited.
+    func overwriteActiveTemplate() {
+        guard let activeTemplate,
+              LayoutTemplate.layout(named: activeTemplate, among: templates) != layout else { return }
+        templates = LayoutTemplate.saving(layout, as: activeTemplate, among: templates)
+        onTemplatesChange(templates)
     }
 
     func newTemplate() {
@@ -35,6 +50,7 @@ final class EditorModel: ObservableObject {
                                     initial: LayoutTemplate.suggestedName(among: templates),
                                     button: "Save", excluding: nil) else { return }
         templates.append(LayoutTemplate(name: name, layout: layout))
+        activeTemplate = name
         onTemplatesChange(templates)
     }
 
@@ -43,6 +59,7 @@ final class EditorModel: ObservableObject {
               let name = askForName(title: "Rename template", message: "Choose a new name.",
                                     initial: templates[index].name, button: "Rename",
                                     excluding: index) else { return }
+        if activeTemplate == templates[index].name { activeTemplate = name }
         templates[index].name = name
         onTemplatesChange(templates)
     }
@@ -70,8 +87,9 @@ final class EditorModel: ObservableObject {
         }
     }
 
-    func apply(_ template: ZoneLayout) {
-        layout = template
+    func apply(_ template: LayoutTemplate) {
+        layout = template.layout
+        activeTemplate = template.name
         selection = nil
     }
 
@@ -238,13 +256,13 @@ private struct Toolbar: View {
             HStack(spacing: 10) {
                 Button("New template") { model.newTemplate() }
                 Menu(model.currentTemplateName) {
-                    ForEach(LayoutTemplate.builtIn, id: \.name) { template in
-                        Button(template.name) { model.apply(template.layout) }
+                    ForEach(LayoutTemplate.builtInList(overriddenBy: model.templates), id: \.name) { template in
+                        Button(template.name) { model.apply(template) }
                     }
                     if !model.templates.isEmpty {
                         Divider()
                         ForEach(model.templates.indices, id: \.self) { index in
-                            Button(model.templates[index].name) { model.apply(model.templates[index].layout) }
+                            Button(model.templates[index].name) { model.apply(model.templates[index]) }
                         }
                     }
                     if let index = model.currentCustomIndex {
@@ -284,16 +302,17 @@ private final class EditorWindow: NSWindow {
 final class EditorController {
     private let display: Display
     private let model: EditorModel
-    private let onSave: (ZoneLayout, Double) -> Void
+    private let onSave: (ZoneLayout, Double, String?) -> Void
     private let onClose: () -> Void
     private var window: NSWindow?
     private var observation: Any?
 
     init(display: Display, layout: ZoneLayout, gap: Double, templates: [LayoutTemplate],
-         onTemplatesChange: @escaping ([LayoutTemplate]) -> Void,
-         onSave: @escaping (ZoneLayout, Double) -> Void, onClose: @escaping () -> Void) {
+         activeTemplate: String?, onTemplatesChange: @escaping ([LayoutTemplate]) -> Void,
+         onSave: @escaping (ZoneLayout, Double, String?) -> Void, onClose: @escaping () -> Void) {
         self.display = display
-        self.model = EditorModel(layout: layout, gap: gap, templates: templates, onTemplatesChange: onTemplatesChange)
+        self.model = EditorModel(layout: layout, gap: gap, templates: templates,
+                                activeTemplate: activeTemplate, onTemplatesChange: onTemplatesChange)
         self.onSave = onSave
         self.onClose = onClose
     }
@@ -311,7 +330,8 @@ final class EditorController {
             model: model,
             save: { [weak self] in
                 guard let self else { return }
-                self.onSave(self.model.layout, self.model.gap)
+                self.model.overwriteActiveTemplate()
+                self.onSave(self.model.layout, self.model.gap, self.model.activeTemplate)
                 self.close()
             },
             cancel: { [weak self] in self?.close() }))

@@ -74,9 +74,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         editor?.close()
         editor = EditorController(
             display: display, layout: config.layout(for: id), gap: config.gap,
-            templates: config.templates,
+            templates: config.templates, activeTemplate: config.activeTemplates[id],
             onTemplatesChange: { [weak self] in self?.saveTemplates($0) },
-            onSave: { [weak self] layout, gap in self?.save(layout, gap: gap, for: id) },
+            onSave: { [weak self] layout, gap, template in self?.save(layout, gap: gap, template: template, for: id) },
             onClose: { [weak self] in self?.editor = nil })
         editor?.show()
     }
@@ -87,8 +87,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do { try store.save(config) } catch { NSAlert(error: error).runModal() }
     }
 
-    private func save(_ layout: ZoneLayout, gap: Double, for id: String) {
+    private func save(_ layout: ZoneLayout, gap: Double, template: String?, for id: String) {
         config.layouts[id] = layout
+        config.activeTemplates[id] = template
         config.gap = gap
         do { try store.save(config) } catch { NSAlert(error: error).runModal() }
     }

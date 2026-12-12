@@ -67,3 +67,46 @@ final class ConfigTemplatesTests: XCTestCase {
                        "an older file is not a damaged file")
     }
 }
+
+final class OverwriteTemplateTests: XCTestCase {
+    func testOverwritingSavedTemplateReplacesItsZones() {
+        let saved = [LayoutTemplate(name: "Coding", layout: .priority)]
+        let result = LayoutTemplate.saving(.columns(2), as: "Coding", among: saved)
+        XCTAssertEqual(result, [LayoutTemplate(name: "Coding", layout: .columns(2))])
+    }
+
+    func testOverwritingBuiltInSavesAnOverrideWithTheSameName() {
+        let result = LayoutTemplate.saving(.columns(5), as: "2 columns", among: [])
+        XCTAssertEqual(result, [LayoutTemplate(name: "2 columns", layout: .columns(5))])
+        XCTAssertEqual(LayoutTemplate.name(matching: .columns(5), among: result), "2 columns")
+    }
+
+    func testMenuListHidesBuiltInsThatHaveBeenOverridden() {
+        let custom = [LayoutTemplate(name: "2 columns", layout: .columns(5))]
+        let names = LayoutTemplate.builtInList(overriddenBy: custom).map(\.name)
+        XCTAssertFalse(names.contains("2 columns"))
+        XCTAssertTrue(names.contains("3 columns"))
+    }
+
+    func testLayoutOfNamedTemplatePrefersSavedOne() {
+        let custom = [LayoutTemplate(name: "2 columns", layout: .columns(5))]
+        XCTAssertEqual(LayoutTemplate.layout(named: "2 columns", among: custom), .columns(5))
+        XCTAssertEqual(LayoutTemplate.layout(named: "3 columns", among: custom), .columns(3))
+        XCTAssertNil(LayoutTemplate.layout(named: "Nope", among: custom))
+    }
+}
+
+final class ActiveTemplateConfigTests: XCTestCase {
+    func testOldFileWithoutActiveTemplatesStillLoads() throws {
+        let json = #"{"version":1,"gap":0,"layouts":{}}"#
+        let config = try JSONDecoder().decode(Config.self, from: Data(json.utf8))
+        XCTAssertEqual(config.activeTemplates, [:])
+    }
+
+    func testActiveTemplatesRoundTrip() throws {
+        var config = Config()
+        config.activeTemplates["A"] = "Coding"
+        let back = try JSONDecoder().decode(Config.self, from: JSONEncoder().encode(config))
+        XCTAssertEqual(back.activeTemplates["A"], "Coding")
+    }
+}

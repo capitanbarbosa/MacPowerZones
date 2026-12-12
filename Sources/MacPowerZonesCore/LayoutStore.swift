@@ -7,9 +7,11 @@ public struct Config: Codable, Equatable {
     public var layouts: [String: ZoneLayout] = [:]
     /// Templates the user saved; available on every display.
     public var templates: [LayoutTemplate] = []
+    /// The template each display's zones came from, by display id. Save overwrites it.
+    public var activeTemplates: [String: String] = [:]
     public init() {}
 
-    private enum CodingKeys: String, CodingKey { case version, gap, layouts, templates }
+    private enum CodingKeys: String, CodingKey { case version, gap, layouts, templates, activeTemplates }
 
     /// Files saved before templates existed have no `templates` key and must still load.
     public init(from decoder: Decoder) throws {
@@ -18,6 +20,7 @@ public struct Config: Codable, Equatable {
         gap = try values.decode(Double.self, forKey: .gap)
         layouts = try values.decode([String: ZoneLayout].self, forKey: .layouts)
         templates = try values.decodeIfPresent([LayoutTemplate].self, forKey: .templates) ?? []
+        activeTemplates = try values.decodeIfPresent([String: String].self, forKey: .activeTemplates) ?? [:]
     }
 
     public func layout(for displayID: String) -> ZoneLayout {

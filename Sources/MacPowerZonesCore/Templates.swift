@@ -19,6 +19,29 @@ public struct LayoutTemplate: Codable, Equatable {
         LayoutTemplate(name: "One zone", layout: .columns(1)),
     ]
 
+    /// `custom` with the template called `name` set to `layout`. A saved template of that
+    /// name is replaced; for a built-in name a saved copy is added, which then takes its place.
+    public static func saving(_ layout: ZoneLayout, as name: String,
+                              among custom: [LayoutTemplate]) -> [LayoutTemplate] {
+        var result = custom
+        if let index = result.firstIndex(where: { $0.name == name }) {
+            result[index].layout = layout
+        } else {
+            result.append(LayoutTemplate(name: name, layout: layout))
+        }
+        return result
+    }
+
+    /// Built-in templates, minus any that a saved template of the same name replaces.
+    public static func builtInList(overriddenBy custom: [LayoutTemplate]) -> [LayoutTemplate] {
+        builtIn.filter { built in !custom.contains { $0.name == built.name } }
+    }
+
+    /// The zones of the template called `name`; saved templates win over built-in ones.
+    public static func layout(named name: String, among custom: [LayoutTemplate]) -> ZoneLayout? {
+        (custom + builtIn).first { $0.name == name }?.layout
+    }
+
     public static func cleaned(_ name: String) -> String {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
