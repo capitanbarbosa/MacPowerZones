@@ -1,4 +1,4 @@
-.PHONY: test package install run clean
+.PHONY: test package install run release clean
 
 APP := MacPowerZones
 BUNDLE := Mac Power Zones.app
@@ -22,6 +22,10 @@ install: package
 
 run: install
 	open "$(INSTALL_APP)"
+
+# Needs a Developer ID certificate and a notarytool profile: make release NOTARY_PROFILE=name
+release:
+	./release.sh all
 
 clean:
 	rm -rf .build "$(BUNDLE)"

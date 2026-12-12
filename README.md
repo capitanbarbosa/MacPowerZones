@@ -6,6 +6,8 @@ Hold Shift while dragging a window to snap it into a zone. Edit zones from the m
 make run
 ```
 
+Or download the latest signed and notarized `.dmg` from the [Releases](https://github.com/capitanbarbosa/MacPowerZones/releases) page, open it, and drag Mac Power Zones to Applications. It runs on macOS 14 or later, on Apple silicon and Intel.
+
 On first launch, allow MacPowerZones in System Settings → Privacy & Security → Accessibility.
 
 If macOS's own tiling gets in the way, turn off System Settings → Desktop & Dock → "Drag windows to screen edges to tile".
@@ -26,3 +28,11 @@ Layouts are saved in `~/Library/Application Support/MacPowerZones/layouts.json`.
 - [ ] ⌘-click on an overlap selects the zone underneath, and repeating cycles through them.
 - [ ] Quit and reopen: layouts are still there.
 - [ ] Connect a second display, give it its own layout, disconnect, reconnect.
+
+## Releasing
+
+```bash
+NOTARY_PROFILE=<notarytool profile> make release
+```
+
+Builds a universal app, signs it with your Developer ID Application certificate, notarizes the DMG and writes it to `dist/`.
