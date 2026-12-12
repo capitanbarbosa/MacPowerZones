@@ -272,6 +272,7 @@ private struct Toolbar: View {
                 }
                 .frame(minWidth: 120)
                 Button("New zone") { model.addZone() }
+                Divider().frame(height: 18)
                 Menu("Order") {
                     Button("Bring to Front") { model.arrange(.front) }
                     Button("Bring Forward") { model.arrange(.forward) }
