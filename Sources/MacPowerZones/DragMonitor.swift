@@ -26,6 +26,14 @@ final class DragMonitor {
         reset()
     }
 
+    /// Starts the event monitor again and drops any leftover state. Used after sleep and
+    /// display changes, when macOS may have stopped delivering events to the old monitor.
+    func restart() {
+        guard monitor != nil else { return }
+        stop()
+        start()
+    }
+
     func cancelDrag() {
         drag?.cancel()
         refresh()

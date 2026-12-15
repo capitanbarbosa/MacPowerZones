@@ -24,9 +24,14 @@ private final class ZonesView: NSView {
 
 final class Overlay {
     private let view = ZonesView()
-    private lazy var panel: NSPanel = {
+    /// Created for each drag and closed afterwards. A panel kept across sleep or a display
+    /// change can end up bound to a display that is gone, and then draws nothing.
+    private var panel: NSPanel?
+
+    private func makePanel() -> NSPanel {
         let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                             backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
@@ -36,9 +41,11 @@ final class Overlay {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         panel.contentView = view
         return panel
-    }()
+    }
 
     func show(display: Display, layout: ZoneLayout, gap: Double, highlight: Int?) {
+        let panel = self.panel ?? makePanel()
+        self.panel = panel
         panel.setFrame(Geometry.flip(display.visible, primaryHeight: Display.primaryHeight), display: false)
         view.frames = layout.zones.map {
             Geometry.frame(of: $0, in: display.visible, gap: gap)
@@ -49,5 +56,8 @@ final class Overlay {
         panel.orderFrontRegardless()
     }
 
-    func hide() { panel.orderOut(nil) }
+    func hide() {
+        panel?.close()
+        panel = nil
+    }
 }
