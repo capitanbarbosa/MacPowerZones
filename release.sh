@@ -58,6 +58,8 @@ build_release() {
         "$(build_arch x86_64)/${APP_NAME}" \
         -output "${APP_PATH}/Contents/MacOS/${APP_NAME}"
     cp "${ROOT}/Info.plist" "${APP_PATH}/Contents/Info.plist"
+    mkdir -p "${APP_PATH}/Contents/Resources"
+    cp "${ROOT}/Resources/AppIcon.icns" "${APP_PATH}/Contents/Resources/AppIcon.icns"
 
     codesign --force --timestamp --options runtime \
         --identifier "${BUNDLE_ID}" --sign "${identity}" "${APP_PATH}"

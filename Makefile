@@ -12,6 +12,8 @@ package:
 	swift build -c release
 	mkdir -p "$(BUNDLE)/Contents/MacOS"
 	cp Info.plist "$(BUNDLE)/Contents/Info.plist"
+	mkdir -p "$(BUNDLE)/Contents/Resources"
+	cp Resources/AppIcon.icns "$(BUNDLE)/Contents/Resources/AppIcon.icns"
 	cp ".build/release/$(APP)" "$(BUNDLE)/Contents/MacOS/$(APP)"
 	codesign --force --sign "$(SIGN_IDENTITY)" "$(BUNDLE)"
 
