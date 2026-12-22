@@ -35,6 +35,21 @@ final class TemplatesTests: XCTestCase {
         XCTAssertEqual(LayoutTemplate.suggestedName(among: []), "Template 1")
         XCTAssertEqual(LayoutTemplate.suggestedName(among: taken), "Template 2")
     }
+
+    func testUltrawide16x9On3440x1440() {
+        let layout = LayoutTemplate.ultrawide16x9(aspectRatio: 3440.0 / 1440.0, mainOnLeft: true)
+        XCTAssertEqual(layout.zones.count, 2)
+        XCTAssertEqual(layout.zones[0].w * 3440.0, 2560.0, accuracy: 1.0)
+        XCTAssertEqual(layout.zones[1].w * 3440.0, 880.0, accuracy: 1.0)
+        let right = LayoutTemplate.ultrawide16x9(aspectRatio: 3440.0 / 1440.0, mainOnLeft: false)
+        XCTAssertEqual(right.zones[0].w * 3440.0, 880.0, accuracy: 1.0)
+        XCTAssertEqual(right.zones[1].w * 3440.0, 2560.0, accuracy: 1.0)
+    }
+
+    func testUltrawide16x9FallsBackOnStandardDisplay() {
+        let layout = LayoutTemplate.ultrawide16x9(aspectRatio: 16.0 / 9.0)
+        XCTAssertEqual(layout, .columns(2))
+    }
 }
 
 final class ConfigTemplatesTests: XCTestCase {
