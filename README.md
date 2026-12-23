@@ -11,7 +11,10 @@ Missed [PowerToys FancyZones](https://learn.microsoft.com/windows/powertoys/fanc
 ## What it does
 
 - **Shift-drag window snapping.** Hold Shift while you drag a window and your zones appear. Drop the window on one and it snaps to size.
-- **Custom zone layouts.** Draw the zones yourself in a visual editor, or start from a template: columns, rows, a grid, or a large centre zone.
+- **Linked shared-edge resizing.** Resize an edge of a snapped window and neighboring windows sharing that border resize along with it (preserving the configured gap) without altering your saved layout. Hold **⌥ Option** to resize just one window.
+- **Restore size on unsnap.** Drag a snapped window out of its zone without holding Shift and it returns to its pre-snap size under the pointer.
+- **Custom zone layouts.** Draw the zones yourself in a visual editor with live `px` and `%` readouts, or start from a template: columns, rows, a grid, a large centre zone, or adaptive ultrawide **`16:9 + Side` / `Side + 16:9`** presets.
+- **Shared-edge resizing in the editor.** Dragging a shared border between adjacent zones resizes neighboring zones together. Hold **⌥ Option** for free single-zone resize without snapping.
 - **Overlapping zones.** Unlike plain grid tiling, zones can overlap. Drag a zone to move it and drag its edges or corners to resize it.
 - **Stacking order.** Choose which zone sits on top. The numbers on the zones show the order, and a window dropped on an overlap goes to the topmost zone.
 - **Multi-monitor layouts.** Every display keeps its own layout, so a laptop screen and an ultrawide monitor can look different.
@@ -41,10 +44,11 @@ Press **Escape** or let go of Shift mid-drag to cancel the snap.
 | To do this | Do this |
 | --- | --- |
 | Move a zone | Drag it |
-| Resize a zone | Drag an edge or a round corner handle |
-| Skip edge snapping | Hold ⌥ while dragging |
+| Resize shared edges together | Drag an edge or a round corner handle |
+| Free single-zone resize / skip snapping | Hold ⌥ while dragging |
 | Select a zone underneath another | ⌘-click, and repeat to cycle through the stack |
 | Change stacking | Use the **Order** menu: bring to front, forward, backward, send to back |
+| Pick an ultrawide 16:9 split | Open the template menu and choose **16:9 + Side** or **Side + 16:9** |
 | Save your own template | Press **New template** and give it a name |
 | Rename a template | Open the template menu and choose **Rename …** |
 
@@ -99,6 +103,9 @@ Builds a universal app, signs it with your Developer ID Application certificate,
 - [ ] Release Shift, and press Escape, during a drag: the window is not snapped.
 - [ ] Shift-select text: no zones appear.
 - [ ] Resize a window with Shift held: no zones appear.
+- [ ] Linked resize: snap two windows side-by-side, resize their shared edge normally (both resize together preserving gap); hold ⌥ Option while resizing (only the dragged window resizes).
+- [ ] Unsnap restore: drag a snapped window away without Shift (restores its pre-snap size under the pointer).
+- [ ] Editor shared-edge resize & live readout: pick **16:9 + Side**, verify `px` and `%` readouts update while dragging the divider, and hold ⌥ Option for free single-zone resize.
 - [ ] Snap System Settings into a small zone: it sits at the zone's top-left.
 - [ ] Templates: the menu shows the name of the template you picked and says Custom after an edit; New template saves one; Rename works; names that are empty or already used are refused; saved templates are still there after quitting.
 - [ ] Editor: template, new zone, drag a zone, resize by an edge and a corner, overlap two zones, change the order, delete, change gap, Save; then change and Cancel.
