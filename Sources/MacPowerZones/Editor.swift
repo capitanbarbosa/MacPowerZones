@@ -6,6 +6,7 @@ final class EditorModel: ObservableObject {
     @Published var layout: ZoneLayout
     @Published var gap: Double
     @Published var selection: Int?
+    let displayVisibleSize: CGSize
 
     /// Templates the user saved. Every change is reported through `onTemplatesChange`.
     @Published var templates: [LayoutTemplate]
@@ -14,10 +15,11 @@ final class EditorModel: ObservableObject {
     /// The template these zones belong to. Edits stay in it, and Save overwrites it.
     @Published var activeTemplate: String?
 
-    init(layout: ZoneLayout, gap: Double, templates: [LayoutTemplate], activeTemplate: String?,
+    init(layout: ZoneLayout, gap: Double, displayVisibleSize: CGSize, templates: [LayoutTemplate], activeTemplate: String?,
          onTemplatesChange: @escaping ([LayoutTemplate]) -> Void) {
         self.layout = layout
         self.gap = gap
+        self.displayVisibleSize = displayVisibleSize
         self.templates = templates
         self.onTemplatesChange = onTemplatesChange
         if let activeTemplate, LayoutTemplate.layout(named: activeTemplate, among: templates) != nil {
@@ -93,6 +95,13 @@ final class EditorModel: ObservableObject {
         selection = nil
     }
 
+    func applyUltrawide16x9(mainOnLeft: Bool) {
+        let aspect = displayVisibleSize.height > 0 ? Double(displayVisibleSize.width / displayVisibleSize.height) : 16.0 / 9.0
+        layout = LayoutTemplate.ultrawide16x9(aspectRatio: aspect, mainOnLeft: mainOnLeft)
+        activeTemplate = nil
+        selection = nil
+    }
+
     func addZone() { selection = layout.addZone() }
 
     func deleteSelected() {
@@ -121,6 +130,7 @@ private final class CanvasView: NSView {
         let index: Int
         let start: CGPoint
         let original: FracRect
+        let originalLayout: ZoneLayout
         let edges: Edges
     }
 
@@ -169,8 +179,28 @@ private final class CanvasView: NSView {
             .font: NSFont.boldSystemFont(ofSize: 22), .foregroundColor: NSColor.white,
         ]
         let size = label.size(withAttributes: attributes)
-        label.draw(at: CGPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2),
+        label.draw(at: CGPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2 - 12),
                    withAttributes: attributes)
+
+        let pxW = Int((zone.w * Double(model.displayVisibleSize.width)).rounded())
+        let pxH = Int((zone.h * Double(model.displayVisibleSize.height)).rounded())
+        let pctW = Int((zone.w * 100).rounded())
+        let pctH = Int((zone.h * 100).rounded())
+        let info = "\(pxW) × \(pxH) · \(pctW)% × \(pctH)%" as NSString
+        let infoAttrs: [NSAttributedString.Key: Any] = [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: selected ? .semibold : .medium),
+            .foregroundColor: NSColor.white.withAlphaComponent(selected ? 0.95 : 0.78),
+        ]
+        let infoSize = info.size(withAttributes: infoAttrs)
+        if frame.width > infoSize.width + 20, frame.height > 70 {
+            let pillRect = CGRect(x: frame.midX - infoSize.width / 2 - 8,
+                                  y: frame.midY + size.height / 2 - 4,
+                                  width: infoSize.width + 16,
+                                  height: infoSize.height + 6)
+            NSColor.black.withAlphaComponent(selected ? 0.5 : 0.3).setFill()
+            NSBezierPath(roundedRect: pillRect, xRadius: 6, yRadius: 6).fill()
+            info.draw(at: CGPoint(x: pillRect.minX + 8, y: pillRect.minY + 3), withAttributes: infoAttrs)
+        }
     }
 
     private func drawHandles(around box: CGRect) {
@@ -208,10 +238,12 @@ private final class CanvasView: NSView {
         let zones = model.layout.zones
         if let selected = model.selection, zones.indices.contains(selected),
            let edges = edges(at: point, of: zones[selected]) {
-            drag = Drag(index: selected, start: point, original: zones[selected], edges: edges)
+            drag = Drag(index: selected, start: point, original: zones[selected],
+                        originalLayout: model.layout, edges: edges)
         } else if let index = zoneToSelect(at: point, cycling: event.modifierFlags.contains(.command)) {
             model.selection = index
-            drag = Drag(index: index, start: point, original: zones[index], edges: .all)
+            drag = Drag(index: index, start: point, original: zones[index],
+                        originalLayout: model.layout, edges: .all)
         } else {
             model.selection = nil
         }
@@ -229,15 +261,19 @@ private final class CanvasView: NSView {
     override func mouseDragged(with event: NSEvent) {
         guard let drag, model.layout.zones.indices.contains(drag.index) else { return }
         let point = convert(event.locationInWindow, from: nil)
-        let snapping = !event.modifierFlags.contains(.option)
-        let others = model.layout.zones.enumerated().filter { $0.offset != drag.index }.map(\.element)
-        model.layout.zones[drag.index] = drag.original.dragged(
-            drag.edges,
-            dx: Double(point.x - drag.start.x) / bounds.width,
-            dy: Double(point.y - drag.start.y) / bounds.height,
-            others: others,
-            snapX: snapping ? snapDistance / bounds.width : 0,
-            snapY: snapping ? snapDistance / bounds.height : 0)
+        let freeResize = event.modifierFlags.contains(.option)
+        let dx = Double(point.x - drag.start.x) / bounds.width
+        let dy = Double(point.y - drag.start.y) / bounds.height
+        let snapX = freeResize ? 0 : snapDistance / bounds.width
+        let snapY = freeResize ? 0 : snapDistance / bounds.height
+        if drag.edges != .all, !freeResize {
+            model.layout = drag.originalLayout.resizingShared(
+                index: drag.index, edges: drag.edges, dx: dx, dy: dy, snapX: snapX, snapY: snapY)
+        } else {
+            let others = model.layout.zones.enumerated().filter { $0.offset != drag.index }.map(\.element)
+            model.layout.zones[drag.index] = drag.original.dragged(
+                drag.edges, dx: dx, dy: dy, others: others, snapX: snapX, snapY: snapY)
+        }
     }
 
     override func mouseUp(with event: NSEvent) { drag = nil }
@@ -250,7 +286,7 @@ private struct Toolbar: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Text("Drag a zone to move it, drag its edges to resize. ⌘-click picks the zone underneath. Hold ⌥ to skip snapping. Numbers show the stacking order.")
+            Text("Drag a zone to move it, drag shared edges to resize neighbors together. ⌘-click picks underneath. Hold ⌥ for free single-zone resize.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             HStack(spacing: 10) {
@@ -259,6 +295,9 @@ private struct Toolbar: View {
                     ForEach(LayoutTemplate.builtInList(overriddenBy: model.templates), id: \.name) { template in
                         Button(template.name) { model.apply(template) }
                     }
+                    Divider()
+                    Button("16:9 + Side") { model.applyUltrawide16x9(mainOnLeft: true) }
+                    Button("Side + 16:9") { model.applyUltrawide16x9(mainOnLeft: false) }
                     if !model.templates.isEmpty {
                         Divider()
                         ForEach(model.templates.indices, id: \.self) { index in
@@ -312,8 +351,9 @@ final class EditorController {
          activeTemplate: String?, onTemplatesChange: @escaping ([LayoutTemplate]) -> Void,
          onSave: @escaping (ZoneLayout, Double, String?) -> Void, onClose: @escaping () -> Void) {
         self.display = display
-        self.model = EditorModel(layout: layout, gap: gap, templates: templates,
-                                activeTemplate: activeTemplate, onTemplatesChange: onTemplatesChange)
+        self.model = EditorModel(layout: layout, gap: gap, displayVisibleSize: display.visible.size,
+                                 templates: templates, activeTemplate: activeTemplate,
+                                 onTemplatesChange: onTemplatesChange)
         self.onSave = onSave
         self.onClose = onClose
     }

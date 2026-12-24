@@ -74,4 +74,44 @@ final class ZoneEditingTests: XCTestCase {
         let other = FracRect(x: 0.6, y: 0, w: 0.3, h: 0.3)
         XCTAssertEqual(zone.dragged(.right, dx: 0.05, others: [other], snapX: 0.02).maxX, 0.55, accuracy: 1e-9)
     }
+
+    func testSharedEdgeResizeInTwoColumns() {
+        let layout = ZoneLayout.columns(2)
+        let resized = layout.resizingShared(index: 0, edges: .right, dx: 0.2)
+        assertEqual(resized.zones[0], FracRect(x: 0, y: 0, w: 0.7, h: 1))
+        assertEqual(resized.zones[1], FracRect(x: 0.7, y: 0, w: 0.3, h: 1))
+    }
+
+    func testSharedEdgeResizeInThreeColumnsOnlyMovesAdjacent() {
+        let layout = ZoneLayout.columns(3)
+        let resized = layout.resizingShared(index: 0, edges: .right, dx: 0.1)
+        XCTAssertEqual(resized.zones[0].w, 1.0 / 3.0 + 0.1, accuracy: 1e-9)
+        XCTAssertEqual(resized.zones[1].x, 1.0 / 3.0 + 0.1, accuracy: 1e-9)
+        XCTAssertEqual(resized.zones[1].w, 1.0 / 3.0 - 0.1, accuracy: 1e-9)
+        assertEqual(resized.zones[2], layout.zones[2])
+    }
+
+    func testSharedEdgeResizeVerticalAndCornerInGrid() {
+        let grid = ZoneLayout.grid(columns: 2, rows: 2)
+        // Drag bottom-right corner of top-left zone (index 0)
+        let resized = grid.resizingShared(index: 0, edges: [.right, .bottom], dx: 0.1, dy: 0.1)
+        assertEqual(resized.zones[0], FracRect(x: 0, y: 0, w: 0.6, h: 0.6))
+        assertEqual(resized.zones[1], FracRect(x: 0.6, y: 0, w: 0.4, h: 0.5))
+        assertEqual(resized.zones[2], FracRect(x: 0, y: 0.6, w: 0.5, h: 0.4))
+        assertEqual(resized.zones[3], grid.zones[3])
+    }
+
+    func testSharedEdgeResizeClampsNeighborToMinSize() {
+        let layout = ZoneLayout.columns(2)
+        let resized = layout.resizingShared(index: 0, edges: .right, dx: 0.9)
+        XCTAssertEqual(resized.zones[1].w, ZoneLayout.minSize, accuracy: 1e-9)
+        XCTAssertEqual(resized.zones[0].w, 1.0 - ZoneLayout.minSize, accuracy: 1e-9)
+    }
+
+    func testSharedEdgeResizeClampsDraggedZoneToMinSize() {
+        let layout = ZoneLayout.columns(2)
+        let resized = layout.resizingShared(index: 1, edges: .left, dx: 0.9)
+        XCTAssertEqual(resized.zones[1].w, ZoneLayout.minSize, accuracy: 1e-9)
+        XCTAssertEqual(resized.zones[0].w, 1.0 - ZoneLayout.minSize, accuracy: 1e-9)
+    }
 }
