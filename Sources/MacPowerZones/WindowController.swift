@@ -39,15 +39,35 @@ enum WindowController {
         return CGRect(origin: origin, size: size)
     }
 
-    /// Position is set twice: some apps clamp the first move while the window is still its old size.
-    static func setFrame(_ frame: CGRect, of window: AXUIElement) {
+    /// Moves and resizes a window, then checks the result and retries a few times.
+    /// Right after a drag ends many apps ignore the size change, so a single pass isn't enough.
+    /// Size goes before and after position: apps clamp a resize against the old origin.
+    static func setFrame(_ frame: CGRect, of window: AXUIElement, attempt: Int = 0) {
+        var pid: pid_t = 0
+        AXUIElementGetPid(window, &pid)
+        let app = AXUIElementCreateApplication(pid)
+        // Enhanced UI makes some apps animate or ignore programmatic resizes.
+        let enhanced = attribute(app, "AXEnhancedUserInterface") as? Bool ?? false
+        if enhanced { AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanFalse) }
+        defer {
+            if enhanced { AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue) }
+        }
+
         var origin = frame.origin
         var size = frame.size
         guard let position = AXValueCreate(.cgPoint, &origin),
               let extent = AXValueCreate(.cgSize, &size) else { return }
-        AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, position)
         AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, extent)
         AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, position)
+        AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, extent)
+
+        guard attempt < 4 else { return }
+        if let actual = Self.frame(of: window),
+           abs(actual.width - frame.width) <= 2, abs(actual.height - frame.height) <= 2,
+           abs(actual.minX - frame.minX) <= 2, abs(actual.minY - frame.minY) <= 2 { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+            setFrame(frame, of: window, attempt: attempt + 1)
+        }
     }
 
     private static func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
