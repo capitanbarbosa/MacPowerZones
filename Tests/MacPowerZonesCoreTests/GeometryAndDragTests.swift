@@ -42,6 +42,7 @@ final class DragTrackerTests: XCTestCase {
         drag.shiftHeld = true
         drag.observe(frame: CGRect(x: 0, y: 10, width: 510, height: 400))
         XCTAssertFalse(drag.isMoving)
+        XCTAssertTrue(drag.isResizing)
     }
 
     func testCancelLastsForTheRestOfTheDrag() {
