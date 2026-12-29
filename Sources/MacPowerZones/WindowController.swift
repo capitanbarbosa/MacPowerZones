@@ -1,3 +1,4 @@
+import AppKit
 import ApplicationServices
 import Foundation
 
@@ -27,6 +28,42 @@ enum WindowController {
         let fullScreen = (attribute(window, "AXFullScreen") as? Bool) ?? false
         guard pid != getpid(), settable.boolValue, !fullScreen else { return nil }
         return window
+    }
+
+    /// Visible, movable, non-fullscreen windows on screen excluding `excluded` (if given).
+    /// Filters candidate PIDs via `CGWindowListCopyWindowInfo` first so we only query AX
+    /// for processes that actually have a layer-0 window on screen.
+    static func onScreenWindows(excluding excluded: AXUIElement? = nil) -> [(element: AXUIElement, frame: CGRect)] {
+        let myPID = getpid()
+        var candidatePIDs = Set<pid_t>()
+        if let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] {
+            for info in list {
+                guard let layer = info[kCGWindowLayer as String] as? Int, layer == 0,
+                      let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != myPID,
+                      let bounds = info[kCGWindowBounds as String] as? [String: CGFloat],
+                      let w = bounds["Width"], let h = bounds["Height"], w > 50, h > 50 else { continue }
+                candidatePIDs.insert(pid)
+            }
+        }
+        guard !candidatePIDs.isEmpty else { return [] }
+
+        var results: [(element: AXUIElement, frame: CGRect)] = []
+        for pid in candidatePIDs {
+            let app = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(app, 0.15)
+            guard let windows = attribute(app, kAXWindowsAttribute) as? [AXUIElement] else { continue }
+            for w in windows {
+                if let excluded, CFEqual(w, excluded) { continue }
+                let fullScreen = (attribute(w, "AXFullScreen") as? Bool) ?? false
+                let minimized = (attribute(w, kAXMinimizedAttribute) as? Bool) ?? false
+                guard !fullScreen, !minimized else { continue }
+                var settable: DarwinBoolean = false
+                AXUIElementIsAttributeSettable(w, kAXPositionAttribute as CFString, &settable)
+                guard settable.boolValue, let f = frame(of: w), f.width > 50, f.height > 50 else { continue }
+                results.append((w, f))
+            }
+        }
+        return results
     }
 
     static func frame(of window: AXUIElement) -> CGRect? {
@@ -68,6 +105,16 @@ enum WindowController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
             setFrame(frame, of: window, attempt: attempt + 1)
         }
+    }
+
+    /// Lightweight frame update for live linked resizing during mouse drags.
+    static func fastSetFrame(_ frame: CGRect, of window: AXUIElement) {
+        var origin = frame.origin
+        var size = frame.size
+        guard let position = AXValueCreate(.cgPoint, &origin),
+              let extent = AXValueCreate(.cgSize, &size) else { return }
+        AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, position)
+        AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, extent)
     }
 
     private static func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {

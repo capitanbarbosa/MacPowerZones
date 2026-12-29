@@ -19,6 +19,27 @@ public struct LayoutTemplate: Codable, Equatable {
         LayoutTemplate(name: "One zone", layout: .columns(1)),
     ]
 
+    /// Adaptive 16:9 + Side layout computed for a display's aspect ratio (width / height).
+    /// Falls back to 2 equal columns when the display is not significantly wider than 16:9.
+    public static func ultrawide16x9(aspectRatio: Double, mainOnLeft: Bool = true) -> ZoneLayout {
+        let targetAspect = 16.0 / 9.0
+        guard aspectRatio > targetAspect + 0.05 else { return .columns(2) }
+        let rawMain = targetAspect / aspectRatio
+        let mainWidth = min(max(rawMain, ZoneLayout.minSize), 1.0 - ZoneLayout.minSize)
+        let sideWidth = 1.0 - mainWidth
+        if mainOnLeft {
+            return ZoneLayout(zones: [
+                FracRect(x: 0, y: 0, w: mainWidth, h: 1),
+                FracRect(x: mainWidth, y: 0, w: sideWidth, h: 1),
+            ])
+        } else {
+            return ZoneLayout(zones: [
+                FracRect(x: 0, y: 0, w: sideWidth, h: 1),
+                FracRect(x: sideWidth, y: 0, w: mainWidth, h: 1),
+            ])
+        }
+    }
+
     /// `custom` with the template called `name` set to `layout`. A saved template of that
     /// name is replaced; for a built-in name a saved copy is added, which then takes its place.
     public static func saving(_ layout: ZoneLayout, as name: String,
